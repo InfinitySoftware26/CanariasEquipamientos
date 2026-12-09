@@ -1,270 +1,164 @@
-# Canarias System — Database Migrations
+# Base de datos y migraciones
 
-# Objetivo
+## Requisitos y configuración local
 
-Definir la estrategia oficial de migraciones del sistema Canarias System.
+- Docker Desktop con Compose, Node.js 20 o superior y pnpm 9 o superior.
+- Compose usa PostgreSQL `17.6-alpine` y el volumen independiente
+  `canarias_postgres17_data_v17`. El volumen antiguo de PostgreSQL 15 no es
+  compatible y no debe reutilizarse ni eliminarse sin respaldo y autorización.
+- Crear `backend/.env` con `NODE_ENV=development`, `PORT=3001`,
+  `FRONTEND_URL=http://localhost:3000`, `DB_HOST=db`, `DB_PORT=5432`,
+  `DB_SSL=false`,
+  `DB_NAME`, `DB_USER` y `DB_PASS` coherentes con Compose, y claves locales
+  `JWT_SECRET` y `JWT_REFRESH_SECRET` de al menos 32 caracteres. También son
+  obligatorios `MAIL_HOST`, `MAIL_USER` (email válido) y `MAIL_PASS`;
+  `MAIL_PORT` es opcional y por defecto es 587. Para los seeds configurar
+  `SEED_SUPERADMIN_NAME`, `SEED_SUPERADMIN_DNI`,
+  `SEED_SUPERADMIN_EMAIL` y `SEED_SUPERADMIN_PASSWORD`.
+  No compartir archivos de entorno ni credenciales.
+- El frontend puede configurar `NEXT_PUBLIC_API_URL=http://localhost:3001/api/v1`
+  en `canarias-frontend/.env`. Revisar `docker compose config` para conocer
+  los puertos efectivos si existen overrides locales.
 
-Las migraciones permiten:
+Dentro de Compose, el backend se conecta a `db:5432`; desde el host se usa el
+puerto publicado por Compose. El script de inicialización de PostgreSQL crea
+el esquema `extensions`, instala allí `uuid-ossp` y configura el `search_path`
+de `canarias_db` como `"$user", public, extensions`. Solo se ejecuta al crear
+un volumen vacío. Para otra base hay que configurar explícitamente esos mismos
+requisitos antes de instalar el baseline.
 
-* versionar estructura base de datos
-* mantener sincronización entre entornos
-* garantizar trazabilidad cambios
-* facilitar despliegues seguros
-* evitar inconsistencias entre equipos
+## Procedencia del esquema canónico
 
----
+El baseline SQL y el manifiesto se derivaron de la exportación de esquema
+`canarias_produccion.sql`. El archivo original no se lee al iniciar la
+aplicación, instalar el baseline ni ejecutar el verificador: estos utilizan
+los artefactos canónicos del repositorio. El manifiesto conserva el nombre y
+SHA-256 de la fuente para comprobar su procedencia.
 
-# Tecnología
+Para una auditoría o regeneración autorizada, solicitar la exportación sin
+datos al responsable por un canal seguro y verificar su SHA-256 contra el
+manifiesto. Un archivo diferente requiere revisión explícita: no reemplaza
+automáticamente el baseline. Guardar la exportación fuera de Git y no
+incorporarla al repositorio. Aunque se ignoran varios formatos comunes, los
+backups deben conservarse fuera del repositorio.
 
-Las migraciones serán administradas mediante:
+## Instalación limpia
 
-```text
-TypeORM Migrations
+Desde la raíz, tras configurar los archivos de entorno:
+
+```sh
+docker compose up -d --build
+docker compose exec backend pnpm run db:install
+docker compose exec backend pnpm run db:schema:check
+docker compose exec backend pnpm run migration:run
+docker compose exec backend pnpm run seed:dev
 ```
 
----
+`db:install` solo acepta una base PostgreSQL 17 vacía con los esquemas,
+extensiones y `search_path` esperados. Crea el esquema canónico y registra el
+baseline. No usarlo para reparar o adoptar una base existente. TypeORM mantiene
+`synchronize: false` y las migraciones no se ejecutan al iniciar la API.
 
-# Estrategia General
+El frontend está en `http://localhost:3000` y la API en
+`http://localhost:3001/api/v1`; su comprobación está en `/api/v1/health`.
+Ver el estado con `docker compose ps` y los logs con
+`docker compose logs backend`.
 
-## Política Oficial
+## Verificación y adopción de una base existente
 
-La estructura de base de datos deberá evolucionar exclusivamente mediante migraciones.
+`docker compose exec backend pnpm run db:schema:check` compara la estructura
+con el manifiesto canónico en una transacción de solo lectura y muestra las
+diferencias, sin modificar datos ni historial. Una migración posterior que
+cambie el esquema también producirá diferencias respecto del baseline: el
+verificador no representa automáticamente el estado de migraciones futuras.
 
-Queda prohibido:
+### Verificador versionado: pendiente
 
-* modificar tablas manualmente en producción
-* alterar columnas directamente desde pgAdmin
-* ejecutar SQL manual no versionado
+No hay manifiestos para estados posteriores al baseline; no se debe inferir
+el esquema esperado desde las entidades ni aceptar automáticamente una
+diferencia. La implementación versionada requiere un trabajo independiente:
 
----
+1. Conservar inmutable el baseline y generar, para cada conjunto de migraciones
+   posteriores, un manifiesto nuevo desde una instalación aislada y reproducible.
+   Revisar su contenido junto con las migraciones antes de versionarlo.
+2. Asociar cada manifiesto con las identidades y el orden exactos de las
+   migraciones posteriores, incluyendo verificaciones de integridad de sus
+   fuentes. Distinguirlas del historial anterior, que puede estar incompleto
+   tras una adopción; no clasificar filas solo por su ID o timestamp.
+3. Leer historial y esquema en una misma transacción de solo lectura y
+   seleccionar únicamente un manifiesto aprobado que corresponda al estado
+   observado; luego comparar el esquema con ese manifiesto. Ante registros
+   desconocidos, duplicados, orden incompatible, fuentes cambiadas o
+   manifiestos ausentes, informar y detenerse sin reparar ni recurrir
+   silenciosamente al baseline.
+4. Probar instalación limpia, adopción con historial incompleto, varias
+   versiones, migraciones desconocidas y diferencias estructurales. La
+   generación y aprobación de estos manifiestos no está implementada.
 
-# Objetivos
+Si hay diferencias, detenerse y analizarlas; no hay reparación automática.
+Para adoptar una base equivalente con historial vacío o incompleto:
 
-Las migraciones deben garantizar:
+1. Identificar y verificar la base de destino. Programar mantenimiento:
+   detener escritores y cualquier proceso que pueda ejecutar DDL o migraciones
+   durante la verificación y adopción.
+2. Obtener un backup de **esa base**, restaurarlo en una base aislada y
+   comprobar su recuperación antes de continuar. Conservarlo fuera del
+   repositorio y accesible dentro del contenedor backend.
+3. Ejecutar `db:schema:check` contra la base de destino y revisar el resultado.
+4. Con terminal interactiva, ejecutar:
 
-* reproducibilidad
-* rollback seguro
-* consistencia entre ambientes
-* trazabilidad técnica
+   ```sh
+   docker compose exec backend pnpm run db:baseline:adopt --backup /ruta/en/contenedor/backup.dump --backup-verified --responsible "Responsable"
+   ```
 
----
+5. Leer el historial y la limitación informada, verificar el hash y confirmar
+   escribiendo `ADOPT CANONICAL BASELINE`. El comando vuelve a comprobar el
+   esquema y registra exclusivamente el baseline mediante TypeORM `fake`.
 
-# Estructura de Carpetas
+`--backup-verified` es una declaración del responsable: el comando comprueba
+que el archivo exista, no esté vacío y calcula su SHA-256, pero **no restaura
+ni verifica el backup por sí mismo**. La equivalencia estructural no demuestra
+que el historial histórico esté completo. Se conservan sus registros y no se
+inventan los faltantes. La adopción nunca ocurre con `migration:run`.
 
-```text
-src/database/migrations/
+## Migraciones posteriores
+
+Las migraciones históricas se conservan en `backend/src/database/migrations/legacy/`
+y no se ejecutan de nuevo. Agregar migraciones nuevas en
+`backend/src/database/migrations/`, con clase y timestamp TypeORM de 13 dígitos
+posterior a `1790035200000`. Revisar SQL, dependencias, riesgo de pérdida de
+datos y reversión; probar primero en una copia aislada con backup verificado.
+Las entidades no cubren todos los objetos del dump, por lo que la generación
+automática desde entidades puede proponer cambios no deseados y requiere
+revisión completa.
+
+```sh
+docker compose exec backend pnpm run migration:run
 ```
 
----
-
-# Naming Convention
-
-## Formato
-
-```text
-TIMESTAMP-description.ts
-```
-
-## Ejemplos
-
-```text
-1717000000000-create-staff-table.ts
-1717000000001-create-sales-table.ts
-1717000000002-add-financing-configurations.ts
-```
-
----
-
-# Reglas de Desarrollo
-
-## Obligatorio
-
-Cada modificación estructural deberá incluir:
-
-* migration
-* rollback
-* revisión técnica
-
----
-
-# Buenas Prácticas
-
-## Separar cambios
-
-Evitar migraciones gigantes.
-
-Preferir:
-
-* una migración por feature
-* cambios pequeños y auditables
-
----
-
-## Evitar datos hardcodeados
-
-Las migraciones NO deberán insertar:
-
-* usuarios
-* configuraciones
-* catálogos
-
-Eso pertenece a:
-
-```text
-seeders
-```
-
----
-
-# Rollbacks
-
-Todas las migraciones deberán implementar:
-
-```ts
-down()
-```
-
-para permitir reversión segura.
-
----
-
-# Orden Recomendado Inicial
-
-## Fase 1
-
-### Core
-
-1. societies
-2. staff
-3. zones
-4. user_configurations
-
----
-
-### Sales
-
-5. clients
-6. products
-7. financing_configurations
-8. sales
-9. sale_products
-10. sale_validations
-
----
-
-### Collections
-
-11. installments
-12. payments
-13. payment_installments
-14. receipts
-
----
-
-### Routes
-
-15. route_sheets
-16. route_sheet_items
-17. failed_visits
-18. daily_closures
-19. settlements
-
----
-
-### Financial
-
-20. cashbox
-21. cash_movements
-
----
-
-### Stock
-
-22. suppliers
-23. supplier_societies
-24. supplier_payments
-
----
-
-### Notifications
-
-25. notifications
-26. notification_deliveries
-
----
-
-# Estrategia por Ambiente
-
-## Development
-
-Migraciones frecuentes y evolutivas.
-
----
-
-## Staging
-
-Validación previa despliegue producción.
-
----
-
-## Production
-
-Migraciones controladas:
-
-* backup obligatorio
-* ventana mantenimiento
-* validación rollback
-
----
-
-# Política de Sincronización
-
-## Producción
-
-```text
-synchronize = false
-```
-
-obligatorio.
-
----
-
-# Configuración Recomendada
-
-## Development
-
-```ts
-synchronize: false
-migrationsRun: true
-```
-
----
-
-# Auditoría
-
-Todas las migraciones deberán:
-
-* revisarse en pull request
-* aprobarse técnicamente
-* documentarse si afectan negocio
-
----
-
-# Historial — Módulo Financing
-
-| Migración                                          | Descripción                                                                 |
-| --------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `20260823000001-FinancingPlansPromotionsSchema`      | Reemplaza el modelo de 3 tasas fijas por `FINANCING_CONFIGURATIONS` + `FINANCING_PLANS` + `PROMOTIONS`, sus tablas M2M de productos, y agrega `financing_plan_id`/`promotion_id` a `SALES`. |
-| `20260825000001-RenamePromotionProfitToDiscount`     | Renombra `profit_percentage` → `discount_percentage` en `PROMOTIONS` y amplía el rango permitido a `-1..1` (antes `0..1`) para soportar descuentos y recargos. |
-
----
-
-# Objetivo Arquitectónico
-
-Garantizar evolución segura del sistema sin pérdida de integridad.
-
----
-
-# Estado Actual
-
-Estrategia de migraciones aprobada para inicio desarrollo.
+El runner exige el marcador del baseline. No usar `fake` para migraciones
+posteriores ni modificar el historial manualmente. El baseline es irreversible;
+su `down()` falla deliberadamente. Una reversión posterior debe evaluarse caso
+por caso y no sustituye un backup.
+
+## Seeds
+
+Solo en bases de desarrollo, después del baseline y las migraciones:
+
+1. `seed:dev`: sociedad, cinco roles, zona y cliente ficticios. Es transaccional
+   y requiere `NODE_ENV=development`. Usa las variables `SEED_SUPERADMIN_*`.
+2. `seed:societies` (opcional): cuatro sociedades ficticias y vínculos con el
+   superadministrador existente.
+3. `seed:products` (opcional): requiere `SEED_SOCIETY_ID` de una sociedad ya
+   creada. Ejemplo:
+
+   ```sh
+   docker compose exec -e SEED_SOCIETY_ID="<uuid>" backend pnpm run seed:products
+   ```
+
+Estos tres seeds se comprobaron dos veces sobre una base local vacía y exigen
+`NODE_ENV=development`. Revisar igualmente la base y las variables de conexión
+antes de ejecutarlos. `seed` crea solo un superadministrador;
+`seed:assign-staff-society` reasigna empleados existentes y
+`seed:reset-password` cambia contraseñas: no forman parte del flujo inicial.
+`seed:prod` es un comando separado y no se ejecuta en este procedimiento.

@@ -28,8 +28,15 @@ trap restore EXIT
 "$NVM_HOME/nvm.exe" use "$MIGRATION_NODE_VERSION" >/dev/null
 
 cd "$(dirname "$0")/.."
-"/c/nvm4w/nodejs/node.exe" node_modules/ts-node/dist/bin.js \
-  -r tsconfig-paths/register \
-  ./node_modules/typeorm/cli.js \
-  --dataSource src/database/data-source.ts \
-  "migration:$cmd" "$@"
+if [[ "$cmd" == "run" ]]; then
+  "/c/nvm4w/nodejs/node.exe" node_modules/ts-node/dist/bin.js \
+    -P ./tsconfig.json \
+    -r tsconfig-paths/register \
+    scripts/run-migrations.ts "$@"
+else
+  "/c/nvm4w/nodejs/node.exe" node_modules/ts-node/dist/bin.js \
+    -r tsconfig-paths/register \
+    ./node_modules/typeorm/cli.js \
+    --dataSource src/database/data-source.ts \
+    "migration:$cmd" "$@"
+fi

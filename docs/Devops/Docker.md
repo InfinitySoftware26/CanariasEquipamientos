@@ -93,7 +93,9 @@ docker compose up
 
 ## Stack
 
-* PostgreSQL
+* PostgreSQL 17.6 (`postgres:17.6-alpine`) en un volumen independiente.
+* El procedimiento de configuración, instalación y migraciones está en
+  [Base de datos y migraciones](../Data-Base/Migrations.md).
 
 ---
 
@@ -111,7 +113,7 @@ Todas las configuraciones sensibles deberán utilizar:
 
 | Variable     | Uso               |
 | ------------ | ----------------- |
-| DATABASE_URL | conexión postgres |
+| DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASS | conexión PostgreSQL |
 | JWT_SECRET   | autenticación     |
 | PORT         | backend port      |
 | FRONTEND_URL | CORS              |

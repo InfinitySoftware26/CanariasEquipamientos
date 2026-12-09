@@ -223,6 +223,9 @@ async function run(): Promise<void> {
   let initialized = false;
 
   try {
+    if (process.env.NODE_ENV !== 'development') {
+      throw new Error('seed:societies requiere NODE_ENV=development.');
+    }
     await dataSource.initialize();
     initialized = true;
 

@@ -158,3 +158,8 @@ node_modules/
 
 # Backups/zip accidentales
 *.zip
+*.dump
+*.backup
+*.bak
+*.sql.gz
+canarias_produccion.sql
