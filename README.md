@@ -226,10 +226,12 @@ Incluye:
 
 # Ejecución con Docker
 
-Para levantar el entorno completo:
+Para preparar la base desde cero y levantar el entorno completo, seguir la
+[guía de base de datos y migraciones](docs/Data-Base/Migrations.md). El inicio
+de los contenedores no ejecuta migraciones ni seeds automáticamente.
 
 ```bash
-docker compose up --build
+docker compose up -d --build
 ```
 
 Este comando inicia:

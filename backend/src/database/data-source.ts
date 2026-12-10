@@ -1,4 +1,4 @@
-import { DataSource } from "typeorm";
+import { DataSource, DataSourceOptions } from "typeorm";
 import * as dotenv from "dotenv";
 
 dotenv.config();
@@ -22,28 +22,34 @@ function resolveDatabaseSsl(host?: string, explicitSsl?: string): boolean {
   );
 }
 
-export default new DataSource({
-  type: "postgres",
+export function createDataSource(migrations: string[]): DataSource {
+  const options: DataSourceOptions = {
+    type: "postgres",
 
-  host: process.env.DB_HOST,
+    host: process.env.DB_HOST,
 
-  port: parseInt(process.env.DB_PORT ?? "5432", 10),
+    port: parseInt(process.env.DB_PORT ?? "5432", 10),
 
-  database: process.env.DB_NAME,
+    database: process.env.DB_NAME,
 
-  username: process.env.DB_USER,
+    username: process.env.DB_USER,
 
-  password: process.env.DB_PASS,
+    password: process.env.DB_PASS,
 
-  synchronize: false,
+    synchronize: false,
 
-  entities: ["src/**/*.entity.ts"],
+    entities: ["src/**/*.entity.ts"],
 
-  migrations: ["src/database/migrations/*.ts"],
+    migrations,
 
-  ssl: resolveDatabaseSsl(process.env.DB_HOST, process.env.DB_SSL)
-    ? {
-        rejectUnauthorized: false,
-      }
-    : false,
-});
+    ssl: resolveDatabaseSsl(process.env.DB_HOST, process.env.DB_SSL)
+      ? {
+          rejectUnauthorized: false,
+        }
+      : false,
+  };
+
+  return new DataSource(options);
+}
+
+export default createDataSource(["src/database/migrations/*.ts"]);

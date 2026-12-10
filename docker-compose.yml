@@ -1,6 +1,6 @@
 services:
   db:
-    image: postgres:15-alpine
+    image: postgres:17.6-alpine
     container_name: postgres_db
     restart: unless-stopped
     ports:
@@ -10,7 +10,8 @@ services:
       POSTGRES_PASSWORD: admin1234
       POSTGRES_DB: canarias_db
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - postgres17_data:/var/lib/postgresql/data
+      - ./docker/postgres/init/01-extensions.sql:/docker-entrypoint-initdb.d/01-extensions.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d canarias_db"]
       interval: 10s
@@ -21,6 +22,9 @@ services:
       context: ./backend
       dockerfile: Dockerfile.dev
     container_name: backend_service
+    depends_on:
+      db:
+        condition: service_healthy
     ports:
       - "3001:3001"
     env_file:
@@ -30,6 +34,7 @@ services:
     volumes:
       - ./backend/package.json:/app/package.json
       - ./backend/pnpm-lock.yaml:/app/pnpm-lock.yaml
+      - ./backend/scripts:/app/scripts
       - ./backend/src:/app/src
       - ./backend/.env:/app/.env
       - backend_node_modules:/app/node_modules
@@ -54,4 +59,5 @@ services:
 volumes:
   backend_node_modules:
   frontend_node_modules:
-  postgres_data:
+  postgres17_data:
+    name: canarias_postgres17_data_v17

@@ -28,12 +28,13 @@ const PRODUCTS = [
 ];
 
 async function run(): Promise<void> {
+  if (process.env.NODE_ENV !== 'development') {
+    throw new Error('seed:products requiere NODE_ENV=development.');
+  }
   const societyId = process.env['SEED_SOCIETY_ID'];
   if (!societyId) {
     throw new Error('Variable SEED_SOCIETY_ID requerida. Ejemplo: SEED_SOCIETY_ID=<uuid>');
   }
-
-  const isProduction = process.env.NODE_ENV === 'production';
 
   const ds = new DataSource({
     type:        'postgres',
@@ -42,7 +43,7 @@ async function run(): Promise<void> {
     database:    (process.env.DB_NAME ?? 'canarias_dev').trim(),
     username:    (process.env.DB_USER ?? 'postgres').trim(),
     password:    (process.env.DB_PASS ?? '').trim(),
-    ssl:         isProduction ? { rejectUnauthorized: false } : false,
+    ssl:         false,
     synchronize: false,
     logging:     false,
   });
