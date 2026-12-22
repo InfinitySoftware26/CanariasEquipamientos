@@ -10,12 +10,9 @@ Definir las reglas de negocio relacionadas a la gestión de cajas, cuentas finan
 
 El sistema manejará la gestión financiera de forma independiente por sociedad.
 
-La caja permitirá controlar el dinero disponible, sus movimientos y los saldos resultantes de la operación diaria.
+La caja representa el dinero total disponible de la sociedad. Su saldo es la suma de los saldos de todas sus cuentas financieras. Los cierres diarios se realizan sobre ese total, no sobre una cuenta individual.
 
-El sistema utilizará un modelo básico y configurable de cuentas financieras, permitiendo representar:
-
-* caja operativa;
-* cuentas utilizadas por la sociedad;
+El sistema utilizará un modelo básico y configurable de cuentas financieras para representar dónde se encuentra distribuido el dinero de la sociedad, por ejemplo, efectivo, cuentas bancarias, Mercado Pago o fondos de gestión. Los movimientos y transferencias modifican los saldos de las cuentas según su naturaleza.
 
 La gestión financiera del sistema no reemplazará la administración contable completa de la empresa.
 
@@ -48,7 +45,9 @@ Los movimientos y saldos de una sociedad no deberán mezclarse con los de otra.
 
 ## BR-CASH-002
 
-La caja operativa deberá permitir registrar un saldo inicial al momento de su apertura.
+No se permitirá registrar ni modificar manualmente un saldo inicial al abrir la caja.
+
+Al iniciar un nuevo período, el sistema deberá tomar automáticamente como saldo inicial el saldo de cierre del período anterior. Si no existe un cierre anterior, el saldo inicial será cero.
 
 ---
 
@@ -98,6 +97,10 @@ Transferencias salientes
 Transferencias entrantes
 ```
 
+El saldo total de caja de la sociedad deberá calcularse como la suma de los saldos de todas sus cuentas financieras.
+
+Los ingresos y egresos modifican el saldo de la cuenta afectada y, por lo tanto, el saldo total de caja. Las transferencias entre cuentas solo redistribuyen el dinero y no modifican el total de caja.
+
 ---
 
 ## BR-CASH-006
@@ -118,14 +121,18 @@ El resumen no deberá almacenarse como un movimiento independiente.
 
 ## BR-CASH-008
 
+El cierre diario corresponde al saldo total de caja, calculado como la suma de los saldos de todas las cuentas financieras de la sociedad. No corresponde al saldo de una cuenta individual.
+
+El cierre solo podrá confirmarse cuando el saldo total declarado coincida con el saldo total calculado por el sistema. Si existe una diferencia, deberá resolverse antes de cerrar la caja.
+
 Al cerrar una caja el sistema deberá conservar:
 
-* saldo inicial;
-* saldo calculado por el sistema;
-* saldo declarado al cierre;
+* saldo inicial total;
+* saldo total calculado por el sistema;
+* saldo total declarado al cierre;
 * fecha de cierre.
 
-Cuando corresponda, deberá poder identificarse la diferencia entre el saldo calculado y el saldo declarado.
+El saldo total declarado y el saldo total calculado deberán coincidir en todo cierre confirmado.
 
 ---
 
@@ -143,7 +150,7 @@ El cierre no elimina movimientos ni reinicia el dinero disponible.
 
 ## BR-CASH-010
 
-El siguiente período podrá comenzar utilizando como saldo inicial el saldo disponible del período anterior.
+El siguiente período deberá comenzar con el saldo total de caja declarado al cierre del período anterior, asignado automáticamente por el sistema y sin permitir su edición manual.
 
 ---
 
@@ -201,7 +208,7 @@ Una sociedad podrá disponer de distintas cuentas financieras según sus necesid
 
 Por ejemplo:
 
-* caja;
+* efectivo;
 * cuenta bancaria;
 * cuenta de Mercado Pago;
 * fondo de gestión.
@@ -216,32 +223,6 @@ Las cuentas deberán permitir identificar como mínimo:
 * nombre;
 * estado;
 * tipo o finalidad de la cuenta.
-
----
-
-# Fondo de Gestión
-
----
-
-## BR-CASH-019
-
-La sociedad podrá disponer de una cuenta destinada a conservar fondos administrados exclusivamente por los responsables de gestión.
-
-Esta cuenta se identificará como:
-
-```text
-Fondo de Gestión
-```
-
-No se utilizará el concepto de "ahorro" dentro del sistema.
-
----
-
-## BR-CASH-020
-
-El ADMIN podrá transferir dinero desde una cuenta operativa hacia el Fondo de Gestión cuando exista un importe disponible para reservar.
-
-La transferencia deberá quedar registrada y auditada.
 
 ---
 
@@ -270,6 +251,8 @@ Una transferencia no modifica el dinero total de la sociedad.
 
 Únicamente modifica la distribución del dinero entre cuentas.
 
+Por lo tanto, la transferencia no modifica el saldo total de caja ni el saldo declarado en el cierre diario.
+
 Ejemplo:
 
 ```text
@@ -291,6 +274,25 @@ Total sociedad: $500.000
 Los movimientos de dinero entre cuentas no deberán confundirse con el saldo inicial o final de una caja.
 
 El saldo que permanece de un día al siguiente no genera una transferencia.
+
+---
+
+## BR-CASH-028
+
+Todo pago a un proveedor que afecte una cuenta financiera deberá registrarse como un egreso y mantener su relación con el pago y el proveedor correspondiente.
+
+El movimiento deberá permitir identificar:
+
+* proveedor;
+* pago relacionado;
+* importe efectivamente abonado;
+* fecha;
+* cuenta afectada;
+* método de pago;
+* concepto u observaciones;
+* usuario responsable.
+
+El registro del egreso no deberá duplicar el pago al proveedor. La relación entre ambos deberá permitir consultar el detalle del pago desde el movimiento de caja y el movimiento asociado desde el historial del proveedor.
 
 ---
 

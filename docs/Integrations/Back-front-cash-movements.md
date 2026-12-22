@@ -10,7 +10,7 @@ El módulo permite registrar y consultar:
 * egresos;
 * transferencias.
 
-Los movimientos están asociados actualmente a una caja.
+Cada movimiento pertenece a una sociedad y se asocia a la cuenta financiera afectada. El saldo total de caja de la sociedad es la suma de los saldos de todas sus cuentas.
 
 ---
 
@@ -54,15 +54,15 @@ Obtiene los movimientos financieros disponibles dentro de la sociedad activa.
 
 ---
 
-### Filtrar por Caja
+### Filtrar por Cuenta
 
 ```http
-GET /cash-movements?cashboxId=uuid
+GET /cash-movements?accountId=uuid
 ```
 
 Descripción:
 
-Obtiene los movimientos asociados a una caja específica.
+Obtiene los movimientos asociados a una cuenta financiera específica de la sociedad activa.
 
 ---
 
@@ -75,14 +75,6 @@ GET /cash-movements?from=2026-10-01&to=2026-10-04
 Descripción:
 
 Obtiene los movimientos de la sociedad dentro del período indicado.
-
----
-
-### Filtros Combinados
-
-Actualmente Backend permite utilizar `cashboxId` junto con el contexto de sociedad.
-
-Cuando se envía `cashboxId`, la consulta se realiza directamente sobre los movimientos de dicha caja.
 
 ---
 
@@ -100,7 +92,7 @@ Body:
 
 ```json
 {
-  "cashboxId": "uuid",
+  "accountId": "uuid",
   "type": "expense",
   "amount": 5000,
   "concept": "Compra de insumos de oficina"
@@ -113,12 +105,14 @@ Body:
 
 | Campo                    | Tipo   | Obligatorio |
 | ------------------------ | ------ | ----------- |
-| cashboxId                | UUID   | Sí          |
 | type                     | enum   | Sí          |
 | amount                   | number | Sí          |
 | concept                  | string | Sí          |
 | relatedPaymentId         | UUID   | No          |
+| relatedSettlementId      | UUID   | No          |
 | relatedSupplierPaymentId | UUID   | No          |
+
+Para `income` y `expense` se requiere `accountId`. Para `transfer` se requieren `originAccountId` y `destinationAccountId`. La sociedad y el usuario responsable se obtienen del contexto autenticado. El importe debe ser positivo y cada movimiento debe conservar su fecha y las referencias de origen que correspondan.
 
 ---
 
@@ -134,13 +128,13 @@ transfer
 
 # INCOME
 
-Representa un ingreso de dinero a la caja.
+Representa dinero que ingresa a una cuenta financiera. Aumenta el saldo de esa cuenta y el saldo total de caja de la sociedad.
 
 Ejemplo:
 
 ```json
 {
-  "cashboxId": "uuid",
+  "accountId": "uuid",
   "type": "income",
   "amount": 15000,
   "concept": "Cobranza"
@@ -151,13 +145,13 @@ Ejemplo:
 
 # EXPENSE
 
-Representa un egreso de dinero.
+Representa dinero que sale de una cuenta financiera. Disminuye el saldo de esa cuenta y el saldo total de caja de la sociedad.
 
 Ejemplo:
 
 ```json
 {
-  "cashboxId": "uuid",
+  "accountId": "uuid",
   "type": "expense",
   "amount": 5000,
   "concept": "Compra de insumos"
@@ -168,28 +162,19 @@ Ejemplo:
 
 # TRANSFER
 
-Backend actualmente soporta el tipo:
-
-```text
-transfer
-```
-
-Sin embargo, la implementación actual solamente recibe:
+El tipo `transfer` representa el traslado de dinero entre dos cuentas financieras. El movimiento debe identificar origen, destino, importe, concepto, usuario responsable y fecha.
 
 ```json
 {
-  "cashboxId": "uuid",
   "type": "transfer",
+  "originAccountId": "uuid",
+  "destinationAccountId": "uuid",
   "amount": 10000,
-  "concept": "Transferencia"
+  "concept": "Transferencia entre cuentas"
 }
 ```
 
-No existe todavía en el DTO actual un campo para indicar una cuenta origen y una cuenta destino.
-
-Por lo tanto, el Frontend no deberá implementar todavía una transferencia entre dos cuentas como si ese contrato existiera.
-
-La evolución del modelo queda documentada en Business Rules y API.
+La transferencia disminuye el saldo de la cuenta origen y aumenta el de la cuenta destino, sin modificar el saldo total de caja de la sociedad. Los cierres diarios se realizan sobre ese total. El saldo que continúa de un período al siguiente no se registra como transferencia.
 
 ---
 
@@ -205,6 +190,8 @@ Un movimiento puede relacionarse con un pago de cliente mediante:
 
 Esto permite mantener la trazabilidad entre el movimiento financiero y la cobranza.
 
+Los ingresos de cobranzas deberán conservar, cuando corresponda, la referencia al pago, la rendición y el cierre del cobrador. La validación de una rendición deberá producir un único ingreso financiero.
+
 ---
 
 # Relación con Pagos a Proveedores
@@ -217,15 +204,14 @@ Un movimiento puede relacionarse con un pago a proveedor mediante:
 }
 ```
 
-Esto permite mantener la relación:
+El pago deberá quedar asociado a un proveedor y el egreso permitirá identificar:
 
-```text
-Proveedor
-   ↓
-Pago
-   ↓
-Movimiento financiero
-```
+* proveedor y pago relacionado;
+* importe efectivamente abonado y fecha;
+* cuenta afectada y método de pago;
+* concepto u observaciones y usuario responsable.
+
+La relación deberá permitir consultar el egreso desde el historial del proveedor y el detalle del pago desde el movimiento, sin duplicar el pago.
 
 ---
 
@@ -239,10 +225,10 @@ GET /cash-movements
 
 para obtener los movimientos de la sociedad.
 
-Para una caja específica:
+Para una cuenta financiera específica:
 
 ```text
-GET /cash-movements?cashboxId=:id
+GET /cash-movements?accountId=:id
 ```
 
 Para una consulta temporal:
@@ -273,17 +259,11 @@ El Frontend no deberá actualizar manualmente el saldo financiero como fuente de
 
 ---
 
-# Integración con Cashbox
+# Integración con Caja
 
-Los movimientos actualmente se encuentran asociados a:
+Los movimientos de ingreso y egreso modifican el saldo de la cuenta financiera afectada y, por lo tanto, el total de caja. Las transferencias entre cuentas solo cambian la distribución de los saldos y no modifican el total. La caja obtiene de Backend la suma de los saldos de todas las cuentas de la sociedad.
 
-```text
-cashboxId
-```
-
-El saldo de la caja se calcula utilizando estos movimientos.
-
-Flujo:
+El cierre diario se realiza sobre el saldo total de caja. El saldo de apertura de un período corresponde automáticamente al saldo total del cierre anterior; no se registra como movimiento ni como transferencia.
 
 ```text
 Cashbox
@@ -297,75 +277,7 @@ Saldo calculado
 
 # Integración con Rendiciones
 
-El flujo funcional definido para las cobranzas contempla:
-
-```text
-Payment
-   ↓
-Daily Closure
-   ↓
-Settlement
-   ↓
-Validación ADMIN
-   ↓
-Cash Movement
-   ↓
-Cashbox
-```
-
-Actualmente el backend todavía no realiza automáticamente la última transición al validar el Settlement.
-
-La integración deberá implementarse posteriormente sin duplicar el dinero ya registrado en Payments.
-
----
-
-# Fondo de Gestión
-
-El modelo actual todavía no contempla una cuenta financiera independiente para el Fondo de Gestión.
-
-La integración futura utilizará el mismo modelo de cuentas financieras.
-
-Flujo esperado:
-
-```text
-Cuenta Operativa
-       ↓
-   TRANSFER
-       ↓
-Fondo de Gestión
-```
-
-Los movimientos internos del Fondo de Gestión deberán quedar restringidos a:
-
-* MANAGER;
-* SUPER_ADMIN.
-
-ADMIN podrá realizar la transferencia hacia el fondo, pero no deberá poder consultar su saldo ni sus egresos internos.
-
-Esta restricción deberá aplicarse en Backend.
-
----
-
-# Reportes
-
-Actualmente el Frontend ya posee integración con el reporte de movimientos de caja mediante:
-
-```text
-GET /reports/cash-movements/excel
-```
-
-El reporte acepta:
-
-```text
-from
-to
-```
-
-Esta integración pertenece al módulo de Reports y no reemplaza la consulta directa de:
-
-```text
-GET /cash-movements
-```
+Al validar una rendición, se deberá registrar un único ingreso en la cuenta financiera correspondiente. Este ingreso aumenta el total de caja. El movimiento deberá referenciar la rendición y el cierre del cobrador que le dieron origen.
 
 ---
 
@@ -382,69 +294,6 @@ El Frontend deberá contemplar como mínimo:
 
 ---
 
-# Estado Frontend
-
-Actualmente no existe un servicio específico:
-
-```text
-cash-movements.service.ts
-```
-
-ni una integración específica de Cash Movements para:
-
-* listado;
-* creación;
-* filtros;
-* detalle.
-
-La única integración frontend actualmente relacionada con movimientos es la descarga del reporte:
-
-```text
-canarias-frontend/src/services/reports/reports.service.ts
-```
-
-mediante:
-
-```text
-GET /reports/cash-movements/excel
-```
-
----
-
-# Estado Backend
-
-Backend ya dispone de:
-
-* listado de movimientos;
-* filtro por caja;
-* filtro por fecha;
-* creación de movimientos;
-* INCOME;
-* EXPENSE;
-* TRANSFER;
-* relación con pagos;
-* relación con pagos a proveedores.
-
----
-
-# Evolución Prevista
-
-La integración deberá evolucionar hacia el modelo de cuentas financieras definido en Business Rules.
-
-Se deberá mantener el endpoint actual como base de compatibilidad.
-
-La evolución contempla:
-
-* cuentas financieras configurables;
-* transferencias con origen y destino;
-* Fondo de Gestión;
-* referencias a rendiciones;
-* referencias a cierres;
-* control de permisos sobre información financiera restringida;
-* mayor automatización de los procesos actualmente gestionados mediante Excel.
-
----
-
 # Estado
 
-Documento actualizado Sprint 05.
+El contrato sigue las reglas de movimientos, cuentas, saldos, rendiciones y pagos a proveedores definidas en Business Rules.
