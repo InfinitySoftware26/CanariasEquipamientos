@@ -231,6 +231,8 @@ TRANSFER saliente
 TRANSFER entrante
 ```
 
+El saldo total de caja de la sociedad será la suma de los saldos de todas sus cuentas financieras. Los ingresos y egresos modifican ese total; las transferencias entre cuentas no lo modifican.
+
 ---
 
 ## BR-MOVEMENT-023
