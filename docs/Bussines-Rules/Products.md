@@ -1,18 +1,18 @@
 # Canarias System — Products Business Rules
 
-# Objetivo
+## Objetivo
 
 Documentar las reglas de negocio relacionadas a los productos, su disponibilidad comercial, su relación con proveedores, su participación en planes y promociones, el control de stock y la información que debe estar disponible en el detalle del producto.
 
----
-
-# Descripción
+## Descripción
 
 Un producto representa un artículo comercializable dentro del sistema.
 
 Los productos pueden ser utilizados en operaciones de venta y deben conservar su información histórica aunque posteriormente sean desactivados o discontinuados.
 
 Cada producto pertenece a una sociedad y puede estar asociado a un proveedor. También puede formar parte de uno o más planes o promociones, de acuerdo con las relaciones configuradas en los módulos correspondientes.
+
+El stock se administra mediante el módulo de Stock. Desde el módulo de Productos se debe poder consultar la cantidad disponible correspondiente a cada producto y sociedad.
 
 ---
 
@@ -25,13 +25,16 @@ Todo producto debe tener:
 * nombre;
 * marca;
 * modelo;
-* precio;
-* category;
+* precio de venta (`price`);
+* categoría;
 * estado (`status`);
-* proveedor;
-* cantidad disponible (stock);
+* proveedor opcional;
 * descripción;
 * indicador de producto devuelto (`isReturned`).
+
+La cantidad disponible de stock no constituye un atributo propio del producto. Se administra de manera independiente mediante el módulo de Stock.
+
+El precio de venta (`price`) debe diferenciarse del costo de compra (`costPrice`). El primero representa el precio al que se comercializa el producto y el segundo el costo que tuvo para la empresa adquirirlo.
 
 ## BR-PRODUCT-002
 
@@ -51,7 +54,7 @@ La desactivación de un producto no elimina información histórica.
 
 Los productos pertenecen al contexto de una sociedad.
 
-Las consultas y operaciones deben respetar la sociedad activa del usuario.
+Las consultas y operaciones deben respetar la sociedad del usuario autenticado (`societyId`).
 
 ---
 
@@ -94,12 +97,14 @@ Al crear un producto, `isReturned` debe inicializarse en `false`.
 La identificación de producto devuelto:
 
 * no debe crear automáticamente una relación con `Plan/Promotion`;
-* no modifica por sí sola la existencia del producto dentro del catálogo;
+* no modifica por sí sola el estado operativo del producto;
 * permite que el producto continúe apareciendo en el listado, diferenciado;
-* permite que el producto pueda seleccionarse posteriormente dentro del plan comercial correspondiente, respetando las reglas del módulo;
-* no implica automáticamente un ingreso de stock.
+* no implica que el producto vuelva automáticamente al stock;
+* permite que Administración evalúe si el producto se encuentra en condiciones de volver a comercializarse.
 
-Cualquier modificación de stock debe realizarse mediante el flujo de stock correspondiente.
+Cuando Administración determine que el producto devuelto puede volver a comercializarse, debe existir la opción de registrar su reingreso al stock mediante el movimiento de ingreso correspondiente.
+
+Si el producto no se encuentra en condiciones de comercialización, no debe incrementar las existencias disponibles.
 
 ## BR-PRODUCT-007
 
@@ -130,9 +135,11 @@ El Frontend podrá diferenciar visualmente los productos devueltos para facilita
 
 ## BR-PRODUCT-010
 
-Cada producto debe mantener un precio vigente.
+Cada producto debe mantener un precio de venta vigente mediante la propiedad `price`.
 
-El precio puede modificarse individualmente.
+El costo de compra se identifica mediante `costPrice` y no debe confundirse con el precio de venta.
+
+El precio de venta puede modificarse individualmente.
 
 ## BR-PRODUCT-011
 
@@ -157,8 +164,12 @@ Cuando un producto participa en una venta:
 * debe existir el producto;
 * debe encontrarse disponible para la operación;
 * debe registrarse la cantidad;
-* debe registrarse el precio unitario utilizado;
+* debe registrarse el precio unitario de venta utilizado (`price`);
 * debe registrarse el subtotal.
+
+Cuando la venta corresponda a un plan o promoción, los productos y cantidades deben obtenerse de la composición correspondiente.
+
+La falta de stock físico no debe impedir confirmar una venta.
 
 ## BR-PRODUCT-013
 
@@ -168,7 +179,8 @@ El historial de ventas debe conservarse aunque el producto posteriormente pase a
 
 La información histórica de `SALE_PRODUCTS` debe conservarse aunque posteriormente se modifique:
 
-* precio actual;
+* precio de venta actual;
+* costo de compra;
 * estado;
 * condición de producto devuelto;
 * información comercial no histórica del producto.
@@ -246,13 +258,9 @@ En el listado y en el detalle del producto debe mostrarse el nombre del proveedo
 
 El nombre del proveedor es informativo: no se requiere que sea clickeable ni que navegue al detalle del proveedor.
 
-Si el producto no tiene un proveedor asociado, la interfaz debe mostrar un estado explícito, por ejemplo:
+La asociación de un proveedor no modifica la cantidad de stock del producto.
 
-```text
-Sin proveedor asignado
-```
-
-La asociación debe respetar la sociedad del producto y las reglas de integridad correspondientes.
+Un producto podrá asociarse a un proveedor activo. Si el proveedor posteriormente pasa a inactivo, debe conservarse la asociación histórica, pero no podrá seleccionarse para nuevas asociaciones.
 
 ---
 
@@ -262,57 +270,23 @@ La asociación debe respetar la sociedad del producto y las reglas de integridad
 
 El detalle de cada producto debe mostrar su cantidad disponible de stock.
 
-La cantidad debe ser la informada por Backend y corresponder al producto dentro de su sociedad.
+La cantidad debe ser informada por Backend y corresponder al producto dentro de su sociedad.
 
 El Frontend no debe calcular ni mantener una cantidad independiente.
 
+El stock se administra mediante el módulo de Stock y no como un campo editable directamente desde el producto.
+
 ## BR-PRODUCT-025
 
-La cantidad de stock debe actualizarse mediante los procesos y movimientos de stock válidos del sistema.
+La cantidad de stock debe actualizarse mediante los procesos y movimientos válidos del sistema.
 
 Las operaciones que impacten en la existencia deben conservar la trazabilidad definida por el módulo de Stock.
 
 La marca `isReturned` no debe modificar automáticamente la cantidad disponible.
 
-El ingreso de una unidad devuelta al stock debe realizarse mediante el proceso de stock que corresponda.
+Cuando un producto sea devuelto por retiro al cliente, su reingreso al stock debe ser una decisión administrativa. Si se determina que está en condiciones de volver a comercializarse, se debe registrar el correspondiente movimiento de ingreso.
 
-## BR-PRODUCT-026
-
-Cuando la cantidad disponible de un producto llegue a **3 unidades o menos**, el sistema debe generar una alerta interna dirigida a la administración de la sociedad correspondiente.
-
-La alerta debe identificar, como mínimo:
-
-* producto;
-* cantidad disponible;
-* sociedad a la que pertenece el producto.
-
-El umbral inicial es de 3 unidades.
-
-La alerta aplica a productos cuyo stock esté sujeto al control definido por el módulo de Stock.
-
-## BR-PRODUCT-027
-
-La alerta de stock bajo debe utilizar el sistema de notificaciones internas que ya existe en Canarias, el mismo mecanismo general utilizado para otras alertas administrativas, como las relacionadas con la aprobación de ventas.
-
-No debe implementarse un sistema de alertas paralelo ni generar notificaciones desde el Frontend.
-
-## BR-PRODUCT-028
-
-El sistema debe evitar generar repetidamente la misma alerta mientras el producto permanezca en condición de stock bajo.
-
-Cuando la cantidad vuelva a superar las 3 unidades, la condición de alerta podrá considerarse resuelta.
-
-Si posteriormente la cantidad vuelve a llegar a 3 unidades o menos, el sistema debe poder generar una nueva alerta.
-
-## BR-PRODUCT-029
-
-Las alertas de stock deben respetar el aislamiento por sociedad y dirigirse únicamente a los usuarios administrativos autorizados de la sociedad correspondiente.
-
-La alerta informa una condición de stock bajo.
-
-No implica por sí sola bloquear una venta, reservar unidades ni modificar la cantidad disponible.
-
-Las validaciones de disponibilidad deben respetar las reglas operativas del módulo de Stock y de cada operación comercial.
+La falta de stock físico no debe bloquear la confirmación de una venta. Las necesidades de abastecimiento se generan según las reglas definidas en el módulo de Stock.
 
 ---
 
@@ -324,6 +298,7 @@ Desde el módulo de Productos, el Frontend debe permitir las operaciones habitua
 
 * agregar productos;
 * editar productos;
+* buscar productos;
 * consultar el listado de productos;
 * acceder al detalle individual de cada producto.
 
@@ -336,10 +311,10 @@ El detalle del producto debe reunir la información necesaria para conocer su si
 Como mínimo debe permitir consultar:
 
 * datos generales del producto;
-* precio vigente;
+* precio de venta vigente (`price`);
 * estado;
 * condición de producto devuelto;
-* proveedor asociado, mostrando su nombre cuando exista;
+* proveedor asociado, mostrando su nombre;
 * cantidad disponible de stock;
 * planes y promociones en los que participa;
 * acceso a la opción de generar/imprimir el reporte del producto.
@@ -359,12 +334,14 @@ El reporte debe presentar la información del producto de manera clara y apta pa
 Como mínimo debe incluir:
 
 * datos generales: nombre, marca, modelo, categoría y descripción;
-* precio vigente;
+* precio de venta vigente (`price`);
 * estado (`ACTIVE`, `INACTIVE` o `DISCONTINUED`);
 * condición de producto devuelto (`isReturned`);
-* nombre del proveedor, cuando exista;
+* nombre del proveedor;
 * cantidad disponible de stock;
 * planes y promociones asociados, indicando su nombre y tipo de asociación.
+
+El costo de compra (`costPrice`) es un dato diferente del precio de venta y solo debe mostrarse en los contextos administrativos autorizados.
 
 ## BR-PRODUCT-033
 
@@ -378,7 +355,9 @@ No se debe implementar un sistema de reportes independiente para Productos.
 
 ## BR-PRODUCT-034
 
-Si un producto no tiene proveedor, stock controlado o asociaciones con planes/promociones, el reporte debe indicar esa situación de forma clara, sin inventar datos ni omitirla de manera que pueda interpretarse como un error.
+Si un producto no tiene proveedor o asociaciones con planes/promociones, el reporte debe indicar esa situación de forma clara, sin inventar datos ni omitirla de manera que pueda interpretarse como un error.
+
+La cantidad de stock debe mostrarse según la información disponible para el producto y su sociedad.
 
 ---
 
@@ -398,9 +377,29 @@ El estado `DISCONTINUED` también conserva el registro y su historial; no repres
 
 ## BR-PRODUCT-019
 
-La información histórica de una venta debe conservar el precio aplicado al momento de la operación.
+La información histórica de una venta debe conservar el precio de venta aplicado al momento de la operación.
 
 Un cambio posterior del precio del producto no debe modificar una venta existente.
+
+### Descuento de stock por ventas de planes y promociones
+
+Cuando un producto se encuentre incluido en un plan de financiación o promoción, su stock deberá descontarse al momento de realizar y confirmar la entrega del producto al cliente.
+
+Reglas de funcionamiento:
+
+- La creación o aprobación de una venta no debe descontar stock por sí sola.
+- La venta aprobada genera necesidades de abastecimiento según la composición del plan o promoción.
+- El descuento se realiza cuando se confirma la entrega efectiva del producto.
+- Se debe descontar la cantidad de unidades entregadas.
+- El descuento debe aplicarse una sola vez por cada entrega, evitando duplicaciones ante reintentos o actualizaciones de la operación.
+- Si la venta se cancela antes de la entrega, no debe producirse ningún descuento de stock.
+- El movimiento de stock debe quedar asociado a la venta correspondiente para mantener la trazabilidad.
+
+Esta regla aplica tanto a productos vendidos mediante planes de financiación como a productos incluidos en promociones.
+
+**Importante:** el stock debe reflejar las unidades que efectivamente salieron del inventario, no las ventas registradas que todavía no fueron entregadas.
+
+No se permiten entregas parciales: el producto se entrega completo o no se entrega.
 
 ---
 
@@ -410,11 +409,16 @@ Documento actualizado para incorporar:
 
 * estados `ACTIVE`, `INACTIVE` y `DISCONTINUED`;
 * inicialización de `isReturned = false`;
+* distinción entre precio de venta (`price`) y costo de compra (`costPrice`);
 * visualización del proveedor asociado;
 * visualización de planes y promociones asociados en el detalle;
-* cantidad de stock en el detalle;
-* alerta interna a administración cuando el stock sea de 3 unidades o menos;
+* consulta de la cantidad de stock desde el módulo de Productos;
+* administración del inventario mediante el módulo de Stock;
+* ingreso de stock de productos devueltos únicamente mediante decisión y registro administrativo;
+* eliminación de alertas automáticas de stock bajo;
 * opción de generar e imprimir el reporte individual del producto;
-* operaciones de alta, edición, listado y detalle desde el Frontend.
+* operaciones de alta, edición, listado y detalle desde el Frontend;
+* descuento de stock al confirmar la entrega efectiva;
+* generación de necesidades de abastecimiento a partir de la composición de planes y promociones.
 
 Backend parcialmente desarrollado.

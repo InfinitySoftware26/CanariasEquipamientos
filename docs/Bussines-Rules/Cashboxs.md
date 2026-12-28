@@ -136,6 +136,92 @@ El saldo total declarado y el saldo total calculado deberán coincidir en todo c
 
 ---
 
+## BR-CASH-019 — Dinero en la calle
+
+El sistema deberá mostrar un indicador denominado **Dinero en la calle**, que represente el total de deuda pendiente de cobro correspondiente a las ventas financiadas cuyos productos fueron entregados y cuyas financiaciones continúan vigentes.
+
+Este indicador deberá contemplar todas las cuotas pendientes de pago, tanto vencidas como futuras.
+
+El importe pendiente de cada financiación deberá calcularse considerando los importes adeudados y descontando los pagos efectivamente realizados.
+
+El cálculo deberá realizarse a partir de la información registrada en los módulos de Financiación y Pagos.
+
+---
+
+## BR-CASH-020 — Separación entre dinero disponible y deuda pendiente
+
+El Dinero en la calle representa deuda pendiente de cobro y no dinero disponible de la sociedad.
+
+Por lo tanto:
+
+* no forma parte del saldo de ninguna cuenta financiera;
+* no se suma al saldo total de caja;
+* no representa efectivo ni fondos disponibles;
+* no genera ingresos financieros por el solo hecho de existir una cuota pendiente;
+* no debe confundirse con el dinero efectivamente cobrado.
+
+El indicador deberá presentarse de manera independiente al saldo disponible de Caja, permitiendo distinguir claramente el dinero que la sociedad posee del dinero que todavía debe cobrar.
+
+---
+
+## BR-CASH-021 — Exclusión del cierre y arqueo
+
+El Dinero en la calle no deberá formar parte del cierre diario ni del arqueo de caja.
+
+El saldo declarado y el saldo calculado al cierre deberán contemplar exclusivamente el dinero disponible representado por las cuentas financieras de la sociedad.
+
+El indicador podrá visualizarse como información complementaria en el resumen de Caja, pero no deberá modificar los importes utilizados para confirmar el cierre.
+
+---
+
+## BR-CASH-022 — Cancelación de deuda por devolución de productos
+
+Cuando Administración acepte la devolución de un producto recuperado por falta de pago, deberá cancelarse la totalidad de la deuda pendiente correspondiente a la financiación asociada a esa operación.
+
+La cancelación deberá incluir:
+
+* cuotas vencidas e impagas;
+* cuotas futuras pendientes de pago.
+
+Una vez confirmada la cancelación, el importe correspondiente deberá dejar de formar parte del Dinero en la calle.
+
+La cancelación deberá afectar exclusivamente la financiación asociada a la operación devuelta y no deberá modificar otras financiaciones del mismo cliente.
+
+---
+
+## BR-CASH-023 — Conservación de historial de deuda cancelada
+
+La cancelación de una deuda por devolución aceptada no deberá eliminar ni modificar destructivamente los registros históricos de la operación.
+
+Se deberá conservar la información de:
+
+* venta asociada;
+* financiación;
+* cuotas;
+* pagos realizados;
+* importe cancelado;
+* fecha de cancelación;
+* motivo de cancelación;
+* referencia a la devolución correspondiente.
+
+La cancelación deberá quedar registrada y trazable.
+
+Una misma deuda no podrá cancelarse más de una vez.
+
+---
+
+## BR-CASH-024 — Independencia entre cancelación de deuda y stock
+
+La cancelación de la deuda por devolución de un producto no representa un ingreso de dinero a Caja ni genera automáticamente un ingreso de stock.
+
+La cancelación financiera y la eventual reincorporación del producto al stock son operaciones independientes.
+
+Si Administración determina que el producto se encuentra en condiciones de volver a comercializarse, deberá registrar su ingreso al stock mediante el mecanismo correspondiente del módulo Productos.
+
+La devolución aceptada no deberá generar movimientos financieros de ingreso por el importe de la deuda cancelada.
+
+---
+
 # Cierres Diarios
 
 ---
@@ -305,6 +391,8 @@ El registro del egreso no deberá duplicar el pago al proveedor. La relación en
 * No se permiten cierres duplicados.
 * No se permiten rendiciones duplicadas.
 * No se permiten eliminaciones físicas de movimientos financieros.
+* El Dinero en la calle no deberá incorporarse a los saldos de las cuentas financieras ni al saldo total de Caja.
+* La cancelación de una deuda no deberá generar un ingreso financiero.
 
 ---
 
@@ -315,6 +403,9 @@ El registro del egreso no deberá duplicar el pago al proveedor. La relación en
 * Las rendiciones de cobradores pueden realizarse posteriormente al cierre de la jornada.
 * Administración valida la rendición antes de su impacto financiero.
 * Las cuentas permiten representar diferentes lugares o medios donde se encuentra el dinero.
+* El Dinero en la calle deberá mostrarse como indicador informativo independiente del dinero disponible.
+* La deuda pendiente deberá contemplar cuotas vencidas y futuras de financiaciones vigentes con productos entregados.
+* Las devoluciones aceptadas por falta de pago deberán cancelar la deuda restante de la financiación correspondiente, sin generar ingresos de dinero ni reingresos automáticos de stock.
 * La empresa podrá continuar utilizando Excel para controles administrativos y financieros que no formen parte del alcance inicial.
 
 ---
@@ -327,6 +418,8 @@ El registro del egreso no deberá duplicar el pago al proveedor. La relación en
 * Los saldos deberán calcularse a partir de los movimientos registrados.
 * Las operaciones críticas deberán ejecutarse de forma transaccional.
 * El modelo deberá permitir agregar nuevas cuentas sin modificar la lógica de negocio principal.
+* El indicador Dinero en la calle deberá obtenerse a partir de la información de financiaciones, cuotas y pagos, sin duplicar ni almacenar como movimiento financiero los importes pendientes de cobro.
+* Las cancelaciones de deuda deberán conservar su registro histórico y evitar duplicaciones.
 
 ---
 
@@ -337,6 +430,9 @@ El registro del egreso no deberá duplicar el pago al proveedor. La relación en
 * Rendiciones duplicadas.
 * Transferencias incorrectas.
 * Movimientos sin trazabilidad.
+* Confusión entre dinero disponible y deuda pendiente de cobro.
+* Inclusión incorrecta de deuda pendiente en los saldos o cierres de Caja.
+* Cancelaciones duplicadas o incorrectas de financiaciones por devoluciones.
 
 ---
 
@@ -355,6 +451,8 @@ Registrar:
 * cuenta destino cuando corresponda;
 * referencia a la operación relacionada;
 * aprobador cuando corresponda.
+
+Las cancelaciones de deuda por devoluciones aceptadas deberán conservar además la referencia a la venta, financiación y devolución asociadas, el importe cancelado, el motivo y la fecha de la operación.
 
 ---
 
@@ -394,6 +492,10 @@ Alcance definido para la primera versión:
 * transferencias;
 * rendiciones;
 * impacto financiero de rendiciones validadas;
-* resumen financiero básico.
+* resumen financiero básico;
+* indicador informativo de Dinero en la calle, separado del dinero disponible;
+* visualización de la deuda pendiente de cobro de financiaciones vigentes;
+* exclusión de la deuda pendiente de los saldos y cierres de Caja;
+* registro de cancelaciones de deuda por devoluciones aceptadas, conservando su historial.
 
 El detalle financiero y administrativo actualmente gestionado mediante Excel permanecerá parcialmente fuera del sistema hasta futuras versiones.

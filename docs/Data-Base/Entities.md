@@ -592,77 +592,88 @@ subconjunto de productos (relación M2M vía `FINANCING_CONFIG_PRODUCTS`).
 
 ## Campos
 
-| Campo             | Tipo     |
-| ----------------- | -------- |
-| financing_config_id | uuid   |
-| society_id         | uuid     |
-| name               | varchar  |
-| financing_rate     | decimal(5,4) |
-| is_global          | boolean  |
-| is_active          | boolean  |
-| created_at         | datetime |
-| updated_at         | datetime |
+| Campo                | Tipo         |
+| -------------------- | ------------ |
+| financing_config_id  | uuid         |
+| society_id           | uuid         |
+| name                 | varchar      |
+| financing_rate       | decimal(5,4) |
+| is_global            | boolean      |
+| is_active            | boolean      |
+| created_at           | datetime     |
+| updated_at           | datetime     |
 
 ---
 
 # FINANCING_PLANS
 
-Esquema de cuotas (cantidad + frecuencia) vinculado a una `FINANCING_CONFIGURATIONS`.
+Esquema de cuotas (cantidad + frecuencia) que puede utilizar una tasa propia o
+una tasa proveniente de `FINANCING_CONFIGURATIONS`.
 Puede aplicarse globalmente o a productos específicos (M2M vía `FINANCING_PLAN_PRODUCTS`).
 
 ## Campos
 
-| Campo               | Tipo     |
-| -------------------- | -------- |
-| financing_plan_id    | uuid     |
-| society_id           | uuid     |
-| name                 | varchar  |
-| financing_config_id  | uuid     |
-| payment_frequency    | enum (daily, weekly, biweekly, monthly) |
-| installments_count   | integer  |
-| is_global            | boolean  |
-| is_active            | boolean  |
-| created_at           | datetime |
-| updated_at           | datetime |
+| Campo                 | Tipo         |
+| --------------------- | ------------ |
+| financing_plan_id     | uuid         |
+| society_id            | uuid         |
+| name                  | varchar      |
+| financing_config_id   | uuid, nullable |
+| financing_rate        | decimal(10,4), nullable |
+| payment_frequency     | enum (daily, weekly, biweekly, monthly) |
+| installments_count    | integer      |
+| is_global             | boolean      |
+| is_active             | boolean      |
+| created_at            | datetime     |
+| updated_at            | datetime     |
+
+La tasa propia del plan tiene prioridad sobre la tasa de su configuración asociada.
+Si el plan no tiene una tasa propia, utiliza la tasa de la configuración vinculada.
+El plan debe contar con una de estas dos alternativas para definir su tasa.
 
 ---
 
 # PROMOTIONS
 
-Ajuste opcional sobre la tasa base (descuento o recargo). Puede vincularse a un
+Ajuste sobre la tasa de financiación (descuento o recargo). Puede vincularse a un
 `FINANCING_PLANS` puntual o ser independiente (M2M vía `PROMOTION_PRODUCTS`
 cuando no depende de un plan).
 
 ## Campos
 
-| Campo                | Tipo     |
-| --------------------- | -------- |
-| promotion_id          | uuid     |
-| society_id            | uuid     |
-| name                  | varchar  |
+| Campo                 | Tipo         |
+| --------------------- | ------------ |
+| promotion_id          | uuid         |
+| society_id            | uuid         |
+| name                  | varchar      |
 | financing_plan_id     | uuid, nullable |
-| discount_percentage   | decimal(5,4), nullable — positivo = descuento, negativo = recargo |
+| discount_percentage   | decimal(5,4), nullable — negativo = descuento, positivo = recargo |
 | payment_frequency     | enum, nullable (solo si es independiente) |
 | installments_count    | integer, nullable (solo si es independiente) |
-| is_global             | boolean  |
-| is_active             | boolean  |
-| created_at            | datetime |
-| updated_at            | datetime |
+| is_global             | boolean      |
+| is_active             | boolean      |
+| created_at            | datetime     |
+| updated_at            | datetime     |
 
 ---
 
 # Configuración Financiera — Modelo Compuesto
 
-El sistema resuelve la financiación combinando 3 entidades independientes en
-lugar de un único registro por producto:
+El sistema resuelve la financiación combinando 3 entidades principales:
 
-1. **FINANCING_CONFIGURATIONS** define la tasa base.
-2. **FINANCING_PLANS** define cuotas y frecuencia, referenciando una configuración.
-3. **PROMOTIONS** aplica un ajuste opcional (descuento o recargo) sobre un plan
-   o de forma independiente.
+1. **FINANCING_CONFIGURATIONS** define tasas de referencia.
+2. **FINANCING_PLANS** define cuotas y frecuencia, y puede utilizar una tasa propia o la de una configuración asociada.
+3. **PROMOTIONS** aplica un ajuste sobre la tasa de un plan o define una modalidad independiente.
 
 Todas las entidades soportan `is_global = true` (aplican a toda la sociedad) o
 `is_global = false` + relación M2M a `PRODUCTS` para overrides puntuales.
+
+Una venta también puede utilizar financiación personalizada, sin vincularse a un
+plan ni a una promoción. En ese caso, puede utilizar una tasa ingresada manualmente
+o tomar como referencia la tasa de una configuración existente.
+
+La tasa aplicada a la venta queda registrada en su historial para conservar las
+condiciones económicas utilizadas al momento de crear la operación.
 
 Ver reglas completas en `docs/Bussines-Rules/Financings.md` y flujo detallado en
 `docs/Financiacion/FLUJOS_FINANCIACION.md`.
