@@ -86,15 +86,17 @@ Representa el resultado de una validación administrativa.
 
 # Installment Status
 
-Representa el estado de una cuota.
+Representa el estado de una cuota dentro del plan de pagos de una venta.
 
 ## Estados
 
-| Estado  | Descripción              |
-| ------- | ------------------------ |
-| PENDING | Cuota pendiente de cobro |
-| PAID    | Cuota cobrada            |
-| OVERDUE | Cuota vencida            |
+| Estado      | Valor       | Descripción                  |
+| ----------- | ----------- | ---------------------------- |
+| PENDING     | `pending`   | Cuota pendiente de cobro     |
+| PAID        | `paid`      | Cuota cobrada                |
+| OVERDUE     | `overdue`   | Cuota vencida                |
+| PARTIAL     | `partial`   | Cuota parcialmente abonada   |
+| DEFAULTED   | `defaulted` | Cuota en situación de mora   |
 
 ---
 
@@ -152,15 +154,6 @@ Representa la asignación de un empleado a una zona.
 
 # Convenciones
 
-Todos los estados deberán:
+Los estados deberán compartir exactamente los mismos valores entre Backend y Frontend y utilizarse de forma consistente para filtros, badges, dashboards y reglas de negocio.
 
-* almacenarse en formato ENUM en Backend
-* utilizar nomenclatura UPPER_SNAKE_CASE
-* compartir exactamente los mismos valores entre Backend y Frontend
-* utilizarse para filtros, badges, dashboards y reglas de negocio
-
----
-
-# Estado Actual
-
-Documento vigente para Sprint 02.
+Los valores del estado de cuota deberán respetar los valores definidos en `InstallmentStatus`.

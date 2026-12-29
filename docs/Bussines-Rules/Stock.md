@@ -28,15 +28,22 @@ Las necesidades de abastecimiento y los pedidos de compra son registros diferent
 
 ---
 
-# Tipos de Productos
+# Estado y Condición de los Productos
 
-| Tipo | Descripción |
-|---|---|
-| NEW | Producto nuevo |
-| RECOVERED | Producto recuperado |
-| USED | Producto usado |
+Los productos tienen dos propiedades independientes:
 
-La reserva de un producto es una condición comercial y no un tipo de producto físico.
+**Estado del producto:**
+
+- **ACTIVE:** producto activo y habilitado para las operaciones comerciales correspondientes.
+- **INACTIVE:** producto inactivo y no disponible para nuevas operaciones comerciales.
+
+**Condición de usado:**
+
+El producto puede estar identificado como usado mediante una propiedad independiente de su estado.
+
+La condición de usado no constituye un estado ni un tipo de producto.
+
+Un producto puede estar activo o inactivo independientemente de que sea usado o no.
 
 ---
 
@@ -154,11 +161,21 @@ Los movimientos registrados deben conservarse como historial.
 
 ---
 
+## BR-STOCK-011 — Stock no negativo
+
+El stock disponible de un producto nunca puede quedar en un valor negativo.
+
+Antes de registrar un egreso o ajuste que reduzca el inventario, el sistema debe verificar que exista cantidad suficiente.
+
+Si la operación provoca que el stock quede por debajo de cero, debe rechazarse.
+
+---
+
 # Abastecimiento y Compras
 
 ---
 
-## BR-STOCK-011 — Gestión de necesidades de abastecimiento
+## BR-STOCK-012 — Gestión de necesidades de abastecimiento
 
 El sistema debe mantener una lista acumulativa de ventas pendientes de abastecimiento.
 
@@ -172,7 +189,7 @@ No se deben eliminar las necesidades para reiniciar la lista.
 
 ---
 
-## BR-STOCK-012 — Generación de pedidos de compra
+## BR-STOCK-013 — Generación de pedidos de compra
 
 Administración decide qué productos y cantidades comprar a partir de las necesidades de abastecimiento.
 
@@ -184,7 +201,7 @@ El pedido de compra debe conservar su relación con las necesidades que está at
 
 ---
 
-## BR-STOCK-013 — Asociación de proveedores
+## BR-STOCK-014 — Asociación de proveedores
 
 Los productos podrán asociarse a proveedores.
 
@@ -200,6 +217,7 @@ La recepción de productos comprados debe registrarse independientemente de la a
 
 - No se permiten productos sin sociedad.
 - No se permiten movimientos de stock sin trazabilidad.
+- No se permite que el stock disponible quede negativo.
 - No se permite descontar stock por el simple hecho de registrar una venta.
 - No se permite incrementar stock por la generación de un pedido de compra.
 - No se permiten entregas parciales de productos.
@@ -243,6 +261,7 @@ La recepción de productos comprados debe registrarse independientemente de la a
 - Compras no recibidas registradas incorrectamente como stock disponible.
 - Necesidades de abastecimiento duplicadas o sin actualizar.
 - Productos recuperados incorporados al inventario sin evaluación previa.
+- Egresos o ajustes que provoquen stock negativo.
 
 ---
 

@@ -373,6 +373,31 @@ La operación no elimina movimientos ni reinicia el saldo.
 
 ---
 
+# Diferencias de Cierre
+
+El saldo declarado al cerrar la caja puede diferir del saldo calculado por el sistema.
+
+Cuando exista una diferencia:
+
+* Administración podrá registrar y dejar constancia de la diferencia.
+* La diferencia deberá quedar documentada mediante las observaciones del cierre.
+* El cierre no deberá exigir que el saldo declarado coincida obligatoriamente con el saldo calculado.
+* La diferencia no modificará automáticamente los movimientos financieros existentes.
+
+La diferencia deberá conservarse como parte de la trazabilidad del cierre, permitiendo identificar el saldo calculado, el saldo declarado y la observación correspondiente.
+
+---
+
+# Trazabilidad de Movimientos
+
+Los movimientos financieros que originan el saldo de una caja deben conservar su registro original.
+
+Una diferencia detectada durante el cierre no implica modificar, eliminar ni reemplazar los movimientos que la originaron.
+
+Las correcciones deberán realizarse mediante los registros y operaciones correspondientes, conservando la trazabilidad de los movimientos originales y de las modificaciones posteriores.
+
+---
+
 # Continuidad de Saldo
 
 El cierre de una caja no significa retirar físicamente el dinero.
@@ -400,6 +425,16 @@ Los movimientos financieros se registran mediante:
 ```
 
 La caja utiliza dichos movimientos para calcular el saldo del sistema.
+
+---
+
+# Relación con Stock
+
+El reingreso de productos recuperados o devueltos al inventario se registra desde el módulo Stock.
+
+Cashbox no es responsable de registrar el reingreso físico de productos ni de modificar las cantidades disponibles en inventario.
+
+Cuando corresponda un impacto financiero relacionado con una devolución o recuperación, este deberá gestionarse mediante los movimientos financieros correspondientes, conservando la trazabilidad de la operación original.
 
 ---
 

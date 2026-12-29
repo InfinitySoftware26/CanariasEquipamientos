@@ -1,4 +1,4 @@
-# Canarias System — Business Rules — Sociedades
+# Canarias System — Business Rules — Societies
 
 # Objetivo
 
@@ -10,6 +10,8 @@ Definir las reglas de negocio relacionadas a la operación multi-sociedad del si
 
 El sistema operará bajo una arquitectura multi-sociedad, donde distintas unidades comerciales compartirán la misma plataforma, pero mantendrán segmentación operativa y financiera.
 
+Todas las sociedades utilizarán la modalidad de stock post-venta. La compra y el abastecimiento de productos se gestionarán en función de las ventas y necesidades de entrega.
+
 ---
 
 # Sociedades Iniciales
@@ -19,7 +21,7 @@ El sistema operará bajo una arquitectura multi-sociedad, donde distintas unidad
 | Canarias 1      | Operación Rosario          |
 | Canarias 2      | Operación pueblos cercanos |
 | Canarias Motos  | Financiación de motos      |
-| Canarias S.R.L. | Comercio físico con stock  |
+| Canarias S.R.L. | Operación comercial        |
 
 ---
 
@@ -139,7 +141,7 @@ La información financiera nunca debe mezclarse entre sociedades.
 
 * Toda tabla operativa debe incluir:
 
-```text id="0oh2j5"
+```text
 society_id
 ```
 

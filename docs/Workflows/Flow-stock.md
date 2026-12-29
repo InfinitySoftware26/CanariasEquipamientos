@@ -142,7 +142,7 @@ Cuando la venta se realiza mediante un plan o promoción, los productos y cantid
 
 ## Validación Operativa
 
-La falta de stock físico no debe impedir confirmar la venta.
+La falta de stock físico no debe impedir confirmar una venta.
 
 ---
 
@@ -366,7 +366,9 @@ ADMIN
 
 Administración organiza la entrega de los productos vendidos.
 
-Verifica la disponibilidad física de las unidades necesarias y coordina la entrega.
+Verifica la disponibilidad física de todas las unidades necesarias y coordina la entrega.
+
+La entrega solamente podrá concretarse cuando se disponga de la totalidad de los productos correspondientes.
 
 ---
 
@@ -431,6 +433,7 @@ El sistema:
 - No se permiten entregas parciales.
 - El producto se entrega completo o no se entrega.
 - Una misma entrega no debe generar más de un descuento de stock.
+- El stock disponible nunca puede quedar en un valor negativo.
 
 ---
 
@@ -566,6 +569,7 @@ Estas funcionalidades no forman parte del flujo inicial.
 - No descontar stock antes de completar una entrega.
 - No incrementar stock antes de recibir físicamente los productos.
 - No permitir movimientos sin trazabilidad.
+- No permitir que el stock disponible quede negativo.
 - Los productos recuperados requieren autorización de Administración para ingresar al inventario.
 
 ---
