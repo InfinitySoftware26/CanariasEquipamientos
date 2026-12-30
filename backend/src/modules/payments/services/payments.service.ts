@@ -35,7 +35,15 @@ export interface RegisterCollectionPayment {
   installmentId: string;
   routeSheetItemId: string;
   method?: PaymentMethod;
+  applyTransferSurcharge?: boolean;
   notes?: string;
+}
+
+interface PaymentAmounts {
+  amount: number;
+  transferSurcharge: number;
+  totalReceived: number;
+  transferSurchargeApplied: boolean;
 }
 
 @Injectable()
@@ -89,6 +97,15 @@ export class PaymentsService {
     dto: CreatePaymentDto,
     user: JwtPayload,
   ): Promise<Payment> {
+    const amounts = this.calculatePaymentAmounts(
+      dto.amount,
+      dto.method,
+      dto.applyTransferSurcharge,
+    );
+    if (amounts.amount <= 0) {
+      throw new BadRequestException("El monto cobrado debe ser mayor a cero");
+    }
+
     const payment = await this.paymentsRepo.create({
       societyId: user.societyId,
 
@@ -98,7 +115,7 @@ export class PaymentsService {
 
       staffId: user.sub,
 
-      amount: dto.amount,
+      ...amounts,
 
       method: dto.method,
 
@@ -111,7 +128,7 @@ export class PaymentsService {
       await this.applyToInstallment(
         payment.paymentId,
         dto.installmentId,
-        dto.amount,
+        amounts.amount,
       );
     }
 
@@ -145,6 +162,13 @@ export class PaymentsService {
       );
     }
 
+    const method = params.method ?? PaymentMethod.CASH;
+    const amounts = this.calculatePaymentAmounts(
+      amount,
+      method,
+      params.applyTransferSurcharge,
+    );
+
     const payment = await this.paymentsRepo.create({
       societyId: params.societyId,
 
@@ -156,9 +180,9 @@ export class PaymentsService {
 
       routeSheetItemId: params.routeSheetItemId,
 
-      amount,
+      ...amounts,
 
-      method: params.method ?? PaymentMethod.CASH,
+      method,
 
       paymentDate: new Date(),
 
@@ -168,7 +192,7 @@ export class PaymentsService {
     await this.applyToInstallment(
       payment.paymentId,
       params.installmentId,
-      amount,
+      amounts.amount,
     );
 
     return payment;
@@ -277,5 +301,25 @@ export class PaymentsService {
 
   private roundMoney(value: number): number {
     return Math.round((Number(value) + Number.EPSILON) * 100) / 100;
+  }
+
+  private calculatePaymentAmounts(
+    amount: number,
+    method: PaymentMethod,
+    applyTransferSurcharge?: boolean,
+  ): PaymentAmounts {
+    const baseAmount = this.roundMoney(amount);
+    const transferSurchargeApplied =
+      method === PaymentMethod.TRANSFER && applyTransferSurcharge !== false;
+    const transferSurcharge = transferSurchargeApplied
+      ? this.roundMoney(baseAmount * 0.21)
+      : 0;
+
+    return {
+      amount: baseAmount,
+      transferSurcharge,
+      totalReceived: this.roundMoney(baseAmount + transferSurcharge),
+      transferSurchargeApplied,
+    };
   }
 }

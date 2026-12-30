@@ -1,211 +1,84 @@
-# Canarias System — Products API
+# API de Stock y Abastecimiento
 
-# Objetivo
+## Alcance
 
-Documentar el módulo de productos del sistema.
+El módulo administra existencias por producto y sociedad, registra movimientos
+trazables, genera necesidades cuando se aprueba una venta y controla pedidos,
+recepciones y reservas para la entrega.
 
-El módulo será responsable de:
+La sociedad siempre se obtiene del JWT. Las cantidades no se envían en el
+contexto de usuario ni se calculan en el frontend.
 
-* gestión productos
-* precios
-* categorías
-* financiación
-* configuración comercial
-* proveedores
-* control disponibilidad
+## Base y permisos
 
----
-
-# Endpoint Base
-
-```http id="41b1p0"
-/api/v1/products
+```text
+/api/v1/stock
 ```
 
----
+Las consultas de saldos permiten `ADMIN`, `MANAGER`, `SUPER_ADMIN` y `SELLER`.
+Necesidades, movimientos y pedidos, además de todas las escrituras, requieren
+`ADMIN`, `MANAGER` o `SUPER_ADMIN`.
 
-# Roles Permitidos
+## Endpoints
 
-| Rol     | Acceso   |
-| ------- | -------- |
-| ADMIN   | Completo |
-| SELLER  | Lectura  |
-| MANAGER | Lectura  |
+| Método | Ruta | Descripción |
+| --- | --- | --- |
+| GET | `/balances` | Saldo por producto de la sociedad |
+| GET | `/requirements` | Necesidades abiertas de abastecimiento |
+| GET | `/movements` | Últimos 200 movimientos de inventario |
+| GET | `/purchase-orders` | Pedidos con proveedor e ítems |
+| POST | `/purchase-orders` | Crear un pedido y asignar cantidades a necesidades |
+| POST | `/purchase-orders/:id/receive` | Confirmar recepción física |
+| POST | `/purchase-orders/:id/cancel` | Cancelar pedido abierto y liberar lo ordenado |
+| POST | `/movements` | Registrar ingreso o egreso manual autorizado |
+| POST | `/recovered-products` | Reingresar un producto devuelto autorizado |
 
----
+### Crear pedido de compra
 
-# Estados Producto
-
-| Estado       | Descripción   |
-| ------------ | ------------- |
-| ACTIVE       | Disponible    |
-| INACTIVE     | Inactivo      |
-| DISCONTINUED | Descontinuado |
-
----
-
-# Endpoints
-
----
-
-# Crear Producto
-
-## Endpoint
-
-```http id="34cbg5"
-POST /products
-```
-
----
-
-# Roles
-
-* ADMIN
-
----
-
-# Request
-
-```json id="q5sgrn"
+```json
 {
-  "name": "Smart TV Samsung 50",
-  "category": "TV",
-  "price": 450000,
   "supplierId": "uuid",
-  "hasStockControl": false
+  "notes": "Pedido semanal",
+  "items": [
+    {
+      "productId": "uuid",
+      "stockRequirementId": "uuid",
+      "quantity": 2
+    }
+  ]
 }
 ```
 
----
+Cada cantidad asociada a una necesidad queda limitada a la cantidad todavía
+pendiente de abastecer. La creación del pedido no incrementa existencias.
 
-# Regla Financiera
+### Registrar movimiento manual
 
-El producto no posee un `financingConfigurationId` propio. Ver
-`docs/Api/Financing.md` para el modelo real basado en `FinancingConfiguration` +
-`FinancingPlan` + `Promotion`, cada una asociable a productos específicos
-mediante relación M2M cuando `isGlobal = false`.
-
----
-
-# Regla Operativa Stock
-
-Los productos de:
-
-* Canarias 1
-* Canarias 2
-* Canarias Motos
-
-podrán operar sin control obligatorio stock.
-
----
-
-# Response Success
-
-```json id="6zsr76"
+```json
 {
-  "success": true,
-  "message": "Product created successfully",
-  "data": {
-    "id": "uuid"
-  }
+  "productId": "uuid",
+  "type": "income",
+  "quantity": 2,
+  "notes": "Ajuste autorizado"
 }
 ```
 
----
+Los egresos no pueden consumir stock ya reservado ni dejar un saldo negativo.
+Los ingresos se asignan primero a las necesidades abiertas más antiguas. El
+reingreso de producto recuperado solo admite productos marcados como devueltos.
 
-# Obtener Productos
+## Integración con ventas
 
-## Endpoint
+Al aprobar una venta se crea una necesidad por producto. El stock existente se
+reserva de forma FIFO. Coordinar o reintentar una entrega verifica que la venta
+esté abastecida. Al confirmar la entrega, el backend descuenta y registra una
+única salida por producto; los reintentos no vuelven a debitar.
 
-```http id="4tqv0r"
-GET /products
-```
+La recepción de un pedido aumenta existencias y reserva lo recibido para la
+necesidad asociada. El producto solo queda listo para entregar cuando la
+cantidad reservada cubre lo solicitado.
 
----
+## Migración
 
-# Query Params
-
-| Parámetro  | Tipo   |
-| ---------- | ------ |
-| page       | number |
-| limit      | number |
-| category   | string |
-| status     | string |
-| supplierId | uuid   |
-
----
-
-# Obtener Producto
-
-## Endpoint
-
-```http id="hqqr1y"
-GET /products/:id
-```
-
----
-
-# Información Incluida
-
-* proveedor
-* financiación
-* historial ventas
-* stock actual
-* precio
-* estado
-
----
-
-# Actualizar Producto
-
-## Endpoint
-
-```http id="bkm9hy"
-PATCH /products/:id
-```
-
----
-
-# Reglas Negocio
-
-* productos vendidos no deberán eliminarse
-* implementar soft delete
-* productos podrán cambiar financiación
-* precios deberán auditarse
-
----
-
-# Auditoría
-
-Registrar:
-
-* creador producto
-* cambios precio
-* cambios financiación
-* cambios estado
-
----
-
-# Seguridad
-
-* JWT obligatorio
-* permisos ADMIN
-
----
-
-# Escalabilidad Futura
-
-Preparado para:
-
-* múltiples precios
-* promociones
-* variantes
-* imágenes
-* ecommerce
-* catálogo mobile
-
----
-
-# Estado Actual
-
-Módulo aprobado para Fase 1.
+Las tablas se crean mediante migraciones TypeORM. No se debe ejecutar una
+migración contra una base real sin autorización y una copia de seguridad.

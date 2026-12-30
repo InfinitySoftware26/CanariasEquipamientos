@@ -136,11 +136,27 @@ export default function PaymentDetailPage() {
           {payment.paymentId}
         </p>
       </header>
-      <section className="grid gap-4 md:grid-cols-3">
+      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {[
           [
-            "Importe",
+            "Monto base",
             `$ ${Number(payment.amount).toLocaleString("es-AR", { minimumFractionDigits: 2 })}`,
+          ],
+          [
+            "Recargo transferencia",
+            `$ ${Number(payment.transferSurcharge ?? 0).toLocaleString("es-AR", { minimumFractionDigits: 2 })}`,
+          ],
+          [
+            "Total recibido",
+            `$ ${Number(payment.totalReceived ?? payment.amount).toLocaleString("es-AR", { minimumFractionDigits: 2 })}`,
+          ],
+          [
+            "Recargo",
+            payment.method !== "transfer"
+              ? "No corresponde"
+              : payment.transferSurchargeApplied
+                ? "Aplicado (21%)"
+                : "No aplicado",
           ],
           ["Método", payment.method.replaceAll("_", " ")],
           ["Fecha", new Date(payment.paymentDate).toLocaleString("es-AR")],

@@ -15,6 +15,12 @@ export class SupplierPayment {
   @Column({ name: 'staff_id', type: 'uuid' })
   staffId!: string;
 
+  @Column({ name: "account_id", type: "uuid" })
+  accountId!: string;
+
+  @Column({ name: "idempotency_key", type: "uuid", nullable: true })
+  idempotencyKey!: string | null;
+
   @Column({ type: 'decimal', precision: 12, scale: 2 })
   amount!: number;
 
@@ -25,7 +31,7 @@ export class SupplierPayment {
   paymentDate!: Date;
 
   @Column({ nullable: true })
-  notes!: string;
+  notes!: string | null;
 
   @CreateDateColumn({ name: 'created_at' })
   createdAt!: Date;

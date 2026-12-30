@@ -231,7 +231,7 @@ Obtener el saldo calculado por el sistema para una caja.
 
 # Cálculo
 
-Actualmente el backend calcula:
+El backend calcula:
 
 ```text
 openingBalance
@@ -239,13 +239,10 @@ openingBalance
 INCOME
 -
 EXPENSE
--
-TRANSFER
 ```
 
-Las transferencias actualmente se consideran como una salida de la caja consultada.
-
-La implementación de transferencias entre cuentas con origen y destino queda pendiente de adaptación.
+Las transferencias entre cuentas no modifican el total de la sociedad ni el
+saldo declarado al cierre.
 
 ---
 
@@ -279,8 +276,7 @@ No puede existir otra caja abierta para la misma sociedad.
 
 ```json
 {
-  "openingBalance": 20000,
-  "notes": "Saldo inicial"
+  "notes": "Apertura del período"
 }
 ```
 
@@ -288,10 +284,9 @@ No puede existir otra caja abierta para la misma sociedad.
 
 # Validaciones
 
-| Campo          | Regla                      |
-| -------------- | -------------------------- |
-| openingBalance | requerido, número positivo |
-| notes          | opcional                   |
+| Campo | Regla |
+| --- | --- |
+| notes | opcional |
 
 ---
 
@@ -302,7 +297,7 @@ Al abrir una caja:
 * se asocia a la sociedad del usuario;
 * se registra el usuario responsable;
 * se registra la fecha de apertura;
-* se establece el saldo inicial;
+* el saldo inicial se toma del cierre anterior, o es cero si no existe;
 * el estado pasa a `OPEN`.
 
 ---
@@ -356,7 +351,7 @@ Cerrar la caja correspondiente al período operativo.
 
 | Campo          | Regla                      |
 | -------------- | -------------------------- |
-| closingBalance | requerido, número positivo |
+| closingBalance | requerido, número mayor o igual a cero |
 | notes          | opcional                   |
 
 ---
@@ -367,7 +362,7 @@ Al cerrar la caja:
 
 * el estado pasa a `CLOSED`;
 * se registra la fecha de cierre;
-* se registra el saldo declarado.
+* el saldo declarado debe coincidir con el saldo calculado por backend;
 
 La operación no elimina movimientos ni reinicia el saldo.
 
@@ -375,16 +370,9 @@ La operación no elimina movimientos ni reinicia el saldo.
 
 # Diferencias de Cierre
 
-El saldo declarado al cerrar la caja puede diferir del saldo calculado por el sistema.
-
-Cuando exista una diferencia:
-
-* Administración podrá registrar y dejar constancia de la diferencia.
-* La diferencia deberá quedar documentada mediante las observaciones del cierre.
-* El cierre no deberá exigir que el saldo declarado coincida obligatoriamente con el saldo calculado.
-* La diferencia no modificará automáticamente los movimientos financieros existentes.
-
-La diferencia deberá conservarse como parte de la trazabilidad del cierre, permitiendo identificar el saldo calculado, el saldo declarado y la observación correspondiente.
+Si los importes difieren, el backend rechaza el cierre. La corrección se realiza
+mediante los movimientos financieros trazables; no se alteran movimientos
+originales para forzar la coincidencia.
 
 ---
 
@@ -446,14 +434,16 @@ El sistema posee además el módulo:
 /api/v1/settlements
 ```
 
-Actualmente permite:
+Permite:
 
 * listar liquidaciones;
 * consultar una liquidación;
 * generar una liquidación a partir de un cierre validado;
 * validar o rechazar una liquidación.
 
-La integración automática entre una liquidación validada y el movimiento financiero de la caja queda pendiente de implementación.
+Al validar el cierre/rendición de un cobrador, se registra un ingreso único en
+la cuenta financiera seleccionada por Administración. La validación de una
+liquidación posterior no vuelve a ingresar el mismo dinero.
 
 ---
 
@@ -468,30 +458,15 @@ La integración automática entre una liquidación validada y el movimiento fina
 
 # Consideraciones Actuales
 
-La implementación actual utiliza una entidad `Cashbox` como contenedor financiero.
-
-El modelo definido para la evolución del sistema contempla cuentas financieras configurables, por ejemplo:
+El sistema utiliza cajas como períodos operativos y cuentas financieras
+configurables como distribución del dinero:
 
 * caja;
 * cuenta bancaria;
 * Mercado Pago;
 * Fondo de Gestión.
 
-La migración hacia este modelo deberá realizarse sin romper las rutas actuales.
-
----
-
-# Evolución Prevista
-
-La API deberá evolucionar para soportar:
-
-* cuentas financieras configurables;
-* transferencias con cuenta origen y destino;
-* Fondo de Gestión;
-* permisos específicos sobre información financiera restringida;
-* relación directa entre rendiciones validadas y movimientos financieros.
-
-Las rutas existentes deberán conservarse cuando sea posible para evitar romper integraciones existentes.
+El saldo de caja es la suma calculada de las cuentas.
 
 ---
 
@@ -506,13 +481,9 @@ Implementado:
 * consulta;
 * consulta de caja abierta;
 * cálculo de saldo;
-* control de una caja abierta por sociedad.
-
-Pendiente:
-
-* cuentas financieras configurables;
-* transferencias con origen/destino;
-* Fondo de Gestión;
-* integración automática Settlement → Cash Movement.
+* control transaccional de una caja abierta por sociedad;
+* continuidad automática del saldo entre períodos;
+* cierre que exige igualdad entre saldo declarado y saldo calculado;
+* cuentas financieras y transferencias implementadas en las rutas documentadas.
 
 Documento actualizado Sprint 05.

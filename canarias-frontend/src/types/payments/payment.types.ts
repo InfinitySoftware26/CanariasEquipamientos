@@ -1,10 +1,9 @@
 export type PaymentMethod =
   | "cash"
   | "transfer"
-  | "debit_card"
-  | "credit_card"
-  | "mercado_pago"
-  | "check";
+  | "card"
+  | "check"
+  | "mixed";
 
 export interface Payment {
   paymentId: string;
@@ -20,6 +19,12 @@ export interface Payment {
   routeSheetItemId?: string | null;
 
   amount: number;
+
+  transferSurcharge: number;
+
+  totalReceived: number;
+
+  transferSurchargeApplied: boolean;
 
   method: PaymentMethod;
 
@@ -40,6 +45,8 @@ export interface CreatePaymentPayload {
   amount: number;
 
   method: PaymentMethod;
+
+  applyTransferSurcharge?: boolean;
 
   installmentId?: string;
 

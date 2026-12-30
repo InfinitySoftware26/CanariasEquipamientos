@@ -21,6 +21,7 @@ import { updateRouteSheetStatus } from "@/services/route-sheets/routeSheets.serv
 import { RouteSheetItemCard } from "@/components/route-sheets/RouteSheetItemCard";
 
 import { RouteSheetItemResult } from "@/components/route-sheets/RouteSheetItemResult";
+import { RouteSheetPdfDownload } from "@/components/route-sheets/RouteSheetPdfDownload";
 
 import {
   RouteSheetItem,
@@ -241,9 +242,12 @@ export default function CollectorRouteSheetDetailPage() {
               </h1>
             </div>
 
-            <span className="inline-flex w-fit rounded-full bg-yellow-500/15 px-4 py-2 text-sm font-semibold text-yellow-300">
-              Pendiente de iniciar
-            </span>
+            <div className="flex flex-col items-start gap-3 md:items-end">
+              <span className="inline-flex w-fit rounded-full bg-yellow-500/15 px-4 py-2 text-sm font-semibold text-yellow-300">
+                Pendiente de iniciar
+              </span>
+              <RouteSheetPdfDownload routeSheetId={routeSheet.routeSheetId} />
+            </div>
           </div>
 
           <div className="mt-6 grid gap-4 md:grid-cols-3">
@@ -321,8 +325,9 @@ export default function CollectorRouteSheetDetailPage() {
             </h1>
           </div>
 
-          <span
-            className={`
+          <div className="flex flex-col items-start gap-3 md:items-end">
+            <span
+              className={`
               inline-flex
               w-fit
               rounded-full
@@ -337,14 +342,16 @@ export default function CollectorRouteSheetDetailPage() {
                     ? "bg-red-500/15 text-red-400"
                     : "bg-yellow-500/15 text-yellow-300"
               }
-            `}
-          >
-            {isRouteCompleted
-              ? "Ruta finalizada"
-              : isRouteCancelled
-                ? "Ruta cancelada"
-                : "Ruta en curso"}
-          </span>
+              `}
+            >
+              {isRouteCompleted
+                ? "Ruta finalizada"
+                : isRouteCancelled
+                  ? "Ruta cancelada"
+                  : "Ruta en curso"}
+            </span>
+            <RouteSheetPdfDownload routeSheetId={routeSheet.routeSheetId} />
+          </div>
         </div>
 
         <div className="mt-6 grid gap-4 md:grid-cols-3">

@@ -16,6 +16,9 @@ export function buildReceiptPdf(receipt: Receipt): Promise<Buffer> {
     doc.text(`Fecha de emisión: ${receipt.issuedAt.toLocaleDateString('es-AR')}`);
     doc.moveDown();
     doc.fontSize(14).text(`Monto: $ ${Number(receipt.amount).toFixed(2)}`);
+    if (receipt.accountName) {
+      doc.fontSize(10).text(`Cuenta financiera: ${receipt.accountName}`);
+    }
     doc.moveDown();
     if (receipt.paymentId) doc.fontSize(10).text(`Pago de cliente asociado: ${receipt.paymentId}`);
     if (receipt.supplierPaymentId) doc.fontSize(10).text(`Pago a proveedor asociado: ${receipt.supplierPaymentId}`);

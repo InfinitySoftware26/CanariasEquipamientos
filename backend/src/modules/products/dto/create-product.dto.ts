@@ -1,4 +1,12 @@
-import { IsString, IsNumber, IsPositive, IsOptional, IsNotEmpty } from 'class-validator';
+import {
+  IsBoolean,
+  IsString,
+  IsNumber,
+  IsPositive,
+  IsOptional,
+  IsNotEmpty,
+  IsUUID,
+} from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class CreateProductDto {
@@ -37,4 +45,14 @@ export class CreateProductDto {
   @IsNumber()
   @IsPositive()
   costPrice?: number;
+
+  @ApiPropertyOptional({ example: 'c2d7a1bb-47de-42ad-a0da-3f548be2c510' })
+  @IsOptional()
+  @IsUUID()
+  supplierId?: string | null;
+
+  @ApiPropertyOptional({ default: false })
+  @IsOptional()
+  @IsBoolean()
+  isReturned?: boolean;
 }

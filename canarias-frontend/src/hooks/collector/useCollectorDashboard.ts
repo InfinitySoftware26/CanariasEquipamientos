@@ -1,79 +1,141 @@
 "use client";
 
-import { useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+
 import { Sale } from "@/types/sales/sale.type";
+import { getClosures } from "@/services/closures/closures.service";
+import { getPayments } from "@/services/payments/payments.service";
+import {
+  getMyRouteSheets,
+  getRouteSheetById,
+} from "@/services/route-sheets/routeSheets.service";
 
-export interface CollectorDashboardStats {
-  pendingVisit: number;
-  pendingDelivery: number;
-  rejected: number;
-  assigned: number;
-
-  // Sprint 4
-  collectedToday: number;
-  failedVisits: number;
-  dailyClosure: boolean;
-  routeAssigned: boolean;
+function getLocalDate() {
+  const now = new Date();
+  return [
+    now.getFullYear(),
+    String(now.getMonth() + 1).padStart(2, "0"),
+    String(now.getDate()).padStart(2, "0"),
+  ].join("-");
 }
 
 export function useCollectorDashboard(sales: Sale[]) {
-  return useMemo(() => {
-    const stats: CollectorDashboardStats = {
-      pendingVisit: 0,
-      pendingDelivery: 0,
-      rejected: 0,
+  const [collectedToday, setCollectedToday] = useState(0);
+  const [failedVisits, setFailedVisits] = useState(0);
+  const [todayRouteCount, setTodayRouteCount] = useState(0);
+  const [closureStatus, setClosureStatus] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-      assigned: sales.length,
+  const refresh = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const today = getLocalDate();
 
-      // estos valores luego vendrán de Payments,
-      // Failed Visits y Daily Closures
-      collectedToday: 0,
-      failedVisits: 0,
-      dailyClosure: false,
-      routeAssigned: sales.length > 0,
-    };
+      const [payments, closures, allRoutes] = await Promise.all([
+        getPayments({ from: today, to: today }),
+        getClosures({ closingDate: today }),
+        getMyRouteSheets(),
+      ]);
 
-    const alerts: string[] = [];
+      const todayRoutes = allRoutes.filter(
+        (route) => route.routeDate.split("T")[0] === today,
+      );
+      const routeDetails = await Promise.all(
+        todayRoutes.map((route) => getRouteSheetById(route.routeSheetId)),
+      );
 
-    for (const sale of sales) {
-      switch (sale.status) {
-        case "pending_environmental_visit":
-          stats.pendingVisit++;
-          break;
-
-        case "pending_delivery":
-          stats.pendingDelivery++;
-          break;
-
-        case "environmental_rejected":
-          stats.rejected++;
-          break;
-      }
+      setCollectedToday(
+        payments.reduce(
+          (sum, payment) =>
+            sum + Number(payment.totalReceived ?? payment.amount ?? 0),
+          0,
+        ),
+      );
+      setFailedVisits(
+        routeDetails.reduce(
+          (sum, route) =>
+            sum + route.items.filter((item) => item.result === "failed").length,
+          0,
+        ),
+      );
+      setTodayRouteCount(todayRoutes.length);
+      setClosureStatus(closures[0]?.status ?? null);
+    } catch (loadError) {
+      setError(
+        loadError instanceof Error
+          ? loadError.message
+          : "No se pudieron cargar las métricas de la jornada.",
+      );
+    } finally {
+      setLoading(false);
     }
+  }, []);
 
-    if (stats.pendingVisit > 0) {
-      alerts.push(`${stats.pendingVisit} visitas ambientales pendientes.`);
-    }
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
 
-    if (stats.pendingDelivery > 0) {
-      alerts.push(`${stats.pendingDelivery} entregas pendientes.`);
-    }
-
-    if (stats.rejected > 0) {
-      alerts.push(`${stats.rejected} operaciones rechazadas.`);
-    }
-
-    if (!stats.routeAssigned) {
-      alerts.push("No posee hoja de ruta asignada.");
-    }
-
-    if (!stats.dailyClosure) {
-      alerts.push("Todavía no realizó el cierre diario.");
-    }
+  const stats = useMemo(() => {
+    const pendingVisit = sales.filter(
+      (sale) => sale.status.toLowerCase() === "pending_environmental_visit",
+    ).length;
+    const pendingDelivery = sales.filter(
+      (sale) => sale.status.toLowerCase() === "pending_delivery",
+    ).length;
+    const rejected = sales.filter((sale) =>
+      ["environmental_rejected", "rejected_admin"].includes(
+        sale.status.toLowerCase(),
+      ),
+    ).length;
 
     return {
-      stats,
-      alerts,
+      pendingVisit,
+      pendingDelivery,
+      rejected,
+      assigned: sales.length,
+      collectedToday,
+      failedVisits,
+      dailyClosure: closureStatus !== null,
+      closureStatus,
+      routeAssigned: todayRouteCount > 0,
+      todayRouteCount,
     };
-  }, [sales]);
+  }, [
+    sales,
+    collectedToday,
+    failedVisits,
+    closureStatus,
+    todayRouteCount,
+  ]);
+
+  const alerts = useMemo(() => {
+    const result: string[] = [];
+
+    if (stats.pendingVisit > 0) {
+      result.push(`${stats.pendingVisit} visitas ambientales pendientes.`);
+    }
+    if (stats.pendingDelivery > 0) {
+      result.push(`${stats.pendingDelivery} entregas pendientes.`);
+    }
+    if (stats.failedVisits > 0) {
+      result.push(`${stats.failedVisits} visitas fallidas para revisar.`);
+    }
+    if (stats.rejected > 0) {
+      result.push(`${stats.rejected} operaciones rechazadas.`);
+    }
+    if (!stats.routeAssigned) {
+      result.push("No posee hoja de ruta asignada para hoy.");
+    }
+    if (!stats.dailyClosure) {
+      result.push("Todavía no realizó el cierre diario.");
+    } else if (stats.closureStatus === "rejected") {
+      result.push("El cierre diario fue rechazado y requiere atención.");
+    }
+
+    return result;
+  }, [stats]);
+
+  return { stats, alerts, loading, error, refresh };
 }

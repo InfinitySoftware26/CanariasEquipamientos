@@ -111,7 +111,7 @@ export function Sidebar() {
               pathname === item.href || pathname.startsWith(`${item.href}/`);
 
             return (
-              <li key={item.href}>
+              <li key={`${item.href}-${item.label}`}>
                 <Link
                   href={item.href}
                   className={`

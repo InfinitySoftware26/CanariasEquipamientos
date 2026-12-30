@@ -276,6 +276,29 @@ Las ventas aprobadas podrán:
 
 ---
 
+# Cierre administrativo
+
+## Endpoint
+
+```http
+PATCH /sales/:id/close
+```
+
+## Roles
+
+* ADMIN
+* SUPER_ADMIN
+
+La venta debe estar en estado `DELIVERED`, tener registrado el contrato firmado
+y contar con un primer pago. Si la primera cuota se cobra durante la entrega,
+debe estar pagada en su totalidad. La recepción del DNI y del comprobante de
+servicio no es requisito para el cierre.
+
+El campo opcional `deliveryDate` permite confirmar la fecha real de entrega; si
+se omite, se conserva la fecha coordinada.
+
+---
+
 # Reglas Negocio
 
 * ventas rechazadas no generan cuotas

@@ -4,7 +4,7 @@ import { useSellerSales } from "./useSellerSale";
 const normalize = (status: string) => status?.toLowerCase();
 
 export function useSellerDashboard() {
-  const { sales, loading, error } = useSellerSales();
+  const { sales, loading, error, refresh } = useSellerSales();
 
   return useMemo(() => {
     const pipeline = {
@@ -16,11 +16,26 @@ export function useSellerDashboard() {
     };
 
     const now = new Date();
+    const today = [
+      now.getFullYear(),
+      String(now.getMonth() + 1).padStart(2, "0"),
+      String(now.getDate()).padStart(2, "0"),
+    ].join("-");
 
     let monthlyCommission = 0;
+    let salesToday = 0;
 
     for (const sale of sales) {
       const status = normalize(sale.status);
+      const saleDate = new Date(sale.saleDate);
+      const saleDateKey = sale.saleDate?.slice(0, 10);
+
+      if (
+        !Number.isNaN(saleDate.getTime()) &&
+        saleDateKey === today
+      ) {
+        salesToday++;
+      }
 
       switch (status) {
         case "pending_admin_validation":
@@ -46,11 +61,9 @@ export function useSellerDashboard() {
       }
 
       // Comisión mensual del vendedor
-      const saleDate = new Date(sale.saleDate);
-
       const isCurrentMonth =
-        saleDate.getMonth() === now.getMonth() &&
-        saleDate.getFullYear() === now.getFullYear();
+        !Number.isNaN(saleDate.getTime()) &&
+        saleDateKey.slice(0, 7) === today.slice(0, 7);
 
       if (status === "closed" && isCurrentMonth) {
         monthlyCommission += Number(sale.sellerCommission ?? 0);
@@ -69,7 +82,7 @@ export function useSellerDashboard() {
 
     return {
       kpis: {
-        salesToday: sales.length,
+        salesToday,
 
         approvedSales: pipeline.closed,
 
@@ -85,6 +98,7 @@ export function useSellerDashboard() {
       loading,
 
       error,
+      refresh,
     };
-  }, [sales, loading, error]);
+  }, [sales, loading, error, refresh]);
 }

@@ -7,6 +7,10 @@ export class CreateCashMovementDto {
   @IsUUID()
   cashboxId!: string;
 
+  @ApiProperty({ description: "UUID de la cuenta financiera afectada" })
+  @IsUUID()
+  accountId!: string;
+
   @ApiProperty({ enum: CashMovementType, example: CashMovementType.EXPENSE })
   @IsEnum(CashMovementType)
   type!: CashMovementType;

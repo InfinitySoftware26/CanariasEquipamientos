@@ -42,6 +42,12 @@ export class Product {
   @Column({ name: "society_id", type: "uuid", nullable: true })
   societyId!: string;
 
+  @Column({ name: "supplier_id", type: "uuid", nullable: true })
+  supplierId!: string | null;
+
+  @Column({ name: "is_returned", type: "boolean", default: false })
+  isReturned!: boolean;
+
   @Column({ type: "enum", enum: ProductStatus, default: ProductStatus.ACTIVE })
   status!: ProductStatus;
 

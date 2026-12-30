@@ -101,3 +101,26 @@ export async function downloadCashMovementsExcel(
     "movimientos-caja.xlsx",
   );
 }
+
+export async function downloadSupplierPaymentsExcel(
+  range?: ReportDateRange,
+): Promise<void> {
+  await downloadReport(
+    `/reports/supplier-payments/excel${buildDateRangeQuery(range)}`,
+    "pagos-proveedores.xlsx",
+  );
+}
+
+export async function downloadCashboxClosurePdf(cashboxId: string): Promise<void> {
+  await downloadReport(
+    `/reports/cashbox/${cashboxId}/pdf`,
+    `cierre-caja-${cashboxId}.pdf`,
+  );
+}
+
+export async function downloadRouteSheetPdf(routeSheetId: string): Promise<void> {
+  await downloadReport(
+    `/reports/route-sheets/${routeSheetId}/pdf`,
+    `hoja-de-ruta-${routeSheetId}.pdf`,
+  );
+}

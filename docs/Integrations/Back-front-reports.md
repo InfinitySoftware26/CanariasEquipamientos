@@ -154,6 +154,10 @@ Excel
 Descarga en navegador
 ```
 
+El Excel de cobranzas separa el monto base imputado, el recargo por transferencia,
+el indicador de aplicación y el total efectivamente recibido. El frontend descarga
+el archivo del backend y no recalcula esos importes.
+
 ---
 
 # 5. Cuotas Pendientes
@@ -355,7 +359,7 @@ El endpoint Backend existe.
 
 El centro general `/reports` no lo descarga directamente porque se considera un documento contextual.
 
-El botón debe estar disponible desde el detalle de la Hoja de Ruta.
+El botón se encuentra integrado en el detalle administrativo y en el detalle del cobrador.
 
 ---
 
@@ -418,7 +422,7 @@ Descarga
 
 El endpoint Backend existe.
 
-El acceso debe ser contextual desde la información de caja/cierre.
+El acceso está integrado en el historial de cajas de `/balances`.
 
 ---
 
@@ -433,7 +437,7 @@ Detalle del pago / recibo
 ### Endpoint Backend
 
 ```http
-GET /reports/receipts/:id/pdf
+GET /receipts/:id/pdf
 ```
 
 ### Formato
@@ -455,11 +459,9 @@ Detalle de pago / recibo
     ↓
 Botón "Descargar recibo"
     ↓
-GET /reports/receipts/:id/pdf
+GET /receipts/:id/pdf
     ↓
-ReportsController
-    ↓
-ReportsService
+ReceiptsController
     ↓
 ReceiptsService
     ↓
@@ -470,9 +472,7 @@ Descarga
 
 ### Estado actual
 
-El endpoint Backend existe.
-
-El documento debe ser accesible desde el contexto del recibo/pago correspondiente.
+El endpoint existe y la descarga está integrada en el historial de `/receipts`.
 
 ---
 
@@ -484,7 +484,7 @@ Los movimientos de caja forman parte del centro general de reportes mediante:
 GET /reports/cash-movements/excel
 ```
 
-El módulo de Movimientos de Caja debe disponer también de un acceso contextual a las acciones de reporte disponibles.
+El módulo `/cash-movements` incluye un acceso contextual al reporte Excel.
 
 Actualmente el endpoint implementado corresponde al reporte consolidado en Excel y acepta:
 
@@ -513,16 +513,16 @@ La acción contextual debe utilizar únicamente las operaciones de reporte dispo
 
 # 12. Tabla de Integración
 
-| Reporte             | Backend      | Frontend central            | Acceso contextual | Formato |
-| ------------------- | ------------ | --------------------------- | ----------------- | ------- |
-| Cobranzas           | Implementado | Implementado                | No requerido      | Excel   |
-| Cuotas pendientes   | Implementado | Implementado                | No requerido      | Excel   |
-| Visitas fallidas    | Implementado | Implementado                | No requerido      | PDF     |
-| Movimientos de caja | Implementado | Implementado                | Requerido         | Excel   |
-| Pagos a proveedores | Implementado | Pendiente en página central | No requerido      | Excel   |
-| Hoja de Ruta        | Implementado | Desde detalle               | Requerido         | PDF     |
-| Cierre de Caja      | Implementado | Desde detalle               | Requerido         | PDF     |
-| Recibos             | Implementado | Desde detalle               | Requerido         | PDF     |
+| Reporte             | Backend      | Frontend central | Acceso contextual                            | Formato |
+| ------------------- | ------------ | ---------------- | -------------------------------------------- | ------- |
+| Cobranzas           | Implementado | Implementado     | No requerido                                 | Excel   |
+| Cuotas pendientes   | Implementado | Implementado     | No requerido                                 | Excel   |
+| Visitas fallidas    | Implementado | Implementado     | No requerido                                 | PDF     |
+| Movimientos de caja | Implementado | Implementado     | Requerido                                    | Excel   |
+| Pagos a proveedores | Implementado | Implementado     | No requerido                                 | Excel   |
+| Hoja de Ruta        | Implementado | No aplica        | Implementado en detalle administrativo y cobrador | PDF |
+| Cierre de Caja      | Implementado | No aplica        | Integrado en el historial de Caja            | PDF     |
+| Recibos             | Implementado | No aplica        | Integrado en el historial de Recibos         | PDF     |
 
 ---
 
@@ -603,11 +603,11 @@ actualmente muestra:
 * Cuotas pendientes.
 * Visitas fallidas.
 * Movimientos de caja.
-* Hoja de Ruta.
+* Pagos a proveedores.
 * Cierre diario.
 * Recibos.
 
-Los reportes que no corresponden a una descarga central se identifican actualmente como disponibles desde el detalle o pendientes.
+El PDF de la Hoja de Ruta se descarga desde el detalle administrativo o el del cobrador. Los PDF de caja y recibo se descargan desde sus pantallas operativas.
 
 La página central no debe duplicar acciones que pertenecen naturalmente al contexto operativo.
 
@@ -615,69 +615,7 @@ La página central no debe duplicar acciones que pertenecen naturalmente al cont
 
 # 17. Reportes Pendientes de Integración Frontend
 
-Actualmente existen endpoints Backend que todavía no cuentan con integración completa en la página central:
-
-### Pagos a proveedores
-
-Backend:
-
-```http
-GET /reports/supplier-payments/excel
-```
-
-Frontend central:
-
-```text
-Pendiente
-```
-
----
-
-### Hoja de Ruta
-
-Backend:
-
-```http
-GET /reports/route-sheets/:id/pdf
-```
-
-Frontend:
-
-```text
-Debe integrarse como botón contextual en el detalle de Hoja de Ruta.
-```
-
----
-
-### Cierre de Caja
-
-Backend:
-
-```http
-GET /reports/cashbox/:id/pdf
-```
-
-Frontend:
-
-```text
-Debe integrarse como botón contextual en Caja/Cierre.
-```
-
----
-
-### Recibos
-
-Backend:
-
-```http
-GET /reports/receipts/:id/pdf
-```
-
-Frontend:
-
-```text
-Debe integrarse como botón contextual en el detalle correspondiente.
-```
+No quedan pendientes los reportes contextuales de Caja y Recibos enumerados en esta sección; ambos están integrados en sus pantallas operativas.
 
 ---
 
@@ -717,13 +655,15 @@ El Frontend ya integra los reportes centrales de:
 * Cuotas pendientes.
 * Visitas fallidas.
 * Movimientos de caja.
+* Pagos a proveedores.
 
-Los documentos contextuales deben integrarse desde sus respectivos módulos:
+Los documentos contextuales se integran desde sus respectivos módulos:
 
-* Hoja de Ruta.
 * Caja/Cierre.
 * Recibos.
 
-El reporte de Pagos a Proveedores cuenta con endpoint Backend pero todavía requiere integración Frontend en el centro de reportes.
+La descarga de Hoja de Ruta ya está integrada desde sus dos detalles disponibles.
+
+El cierre de Caja y los recibos tienen endpoints Backend y botones de descarga en sus interfaces operativas.
 
 Los reportes de Historial de Cliente y Reporte de Venta forman parte de los requerimientos funcionales definidos, pero actualmente no cuentan con integración Backend/Frontend específica en este módulo.

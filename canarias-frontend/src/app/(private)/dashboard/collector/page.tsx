@@ -30,9 +30,54 @@ export default function CollectorDashboard() {
 
   const user = useAuthStore((state) => state.user);
 
-  const { sales } = useCollectorSales();
+  const {
+    sales,
+    loading: salesLoading,
+    error: salesError,
+    refresh: refreshSales,
+  } = useCollectorSales();
 
-  const { stats, alerts } = useCollectorDashboard(sales);
+  const {
+    stats,
+    alerts,
+    loading,
+    error,
+    refresh,
+  } = useCollectorDashboard(sales);
+
+  if (salesLoading || loading) {
+    return (
+      <div className="space-y-8 animate-pulse">
+        <div className="h-48 rounded-3xl bg-white/5" />
+        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, index) => (
+            <div key={index} className="h-32 rounded-2xl bg-white/5" />
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (salesError || error) {
+    return (
+      <section className="rounded-3xl border border-red-400/20 bg-red-500/10 p-6">
+        <h1 className="text-xl font-bold text-white">
+          No se pudo cargar el dashboard
+        </h1>
+        <p className="mt-2 text-sm text-white/60">{salesError || error}</p>
+        <button
+          type="button"
+          onClick={() => {
+            void refreshSales();
+            void refresh();
+          }}
+          className="mt-5 rounded-xl bg-white/10 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-white/20"
+        >
+          Reintentar
+        </button>
+      </section>
+    );
+  }
 
   return (
     <div className="space-y-8">
@@ -75,7 +120,7 @@ export default function CollectorDashboard() {
 
             <button
               type="button"
-              onClick={() => router.push("/collections")}
+              onClick={() => router.push("/route-sheets/collector")}
               className="rounded-2xl border border-white/10 bg-white/5 px-5 py-4 text-left transition hover:bg-white/10"
             >
               <DollarSign className="mb-2 text-emerald-400" />
@@ -104,13 +149,16 @@ export default function CollectorDashboard() {
         </div>
 
         <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
-          <KpiCard title="Visitas pendientes" value={stats.pendingVisit} />
+          <KpiCard
+            title="Cobranza de hoy"
+            value={formatCurrency(stats.collectedToday)}
+          />
 
           <KpiCard title="Entregas pendientes" value={stats.pendingDelivery} />
 
-          <KpiCard title="Operaciones rechazadas" value={stats.rejected} />
+          <KpiCard title="Visitas fallidas" value={stats.failedVisits} />
 
-          <KpiCard title="Total asignadas" value={sales.length} />
+          <KpiCard title="Rutas de hoy" value={stats.todayRouteCount} />
         </div>
       </section>
 
@@ -132,7 +180,7 @@ export default function CollectorDashboard() {
             title="Registrar pago"
             description="Registrar una cobranza"
             icon={<DollarSign size={22} />}
-            onClick={() => router.push("/collections")}
+            onClick={() => router.push("/route-sheets/collector")}
           />
 
           <DashboardCard
@@ -155,7 +203,7 @@ export default function CollectorDashboard() {
             title="Cerrar jornada"
             description="Gestionar el cierre diario"
             icon={<CheckCircle2 size={22} />}
-            onClick={() => router.push("/closures")}
+            onClick={() => router.push("/closures/new")}
           />
         </div>
       </section>
@@ -178,7 +226,7 @@ export default function CollectorDashboard() {
         <div className="grid gap-4 md:grid-cols-2">
           <DashboardCard
             title="Visitas ambientales"
-            description="Consultar visitas pendientes de realizar"
+            description={`${stats.pendingVisit} visitas pendientes`}
             icon={<Users size={22} />}
             onClick={() =>
               router.push("/sales/collector?status=PENDING_ENVIRONMENTAL_VISIT")
@@ -186,10 +234,14 @@ export default function CollectorDashboard() {
           />
 
           <DashboardCard
-            title="Recorrido del día"
-            description="Consultar clientes y recorrido asignado"
+            title="Cierre diario"
+            description={
+              stats.closureStatus
+                ? `Estado: ${stats.closureStatus}`
+                : "Todavía no presentaste el cierre de hoy"
+            }
             icon={<Map size={22} />}
-            onClick={() => router.push("/route-sheets/collector")}
+            onClick={() => router.push("/closures/new")}
           />
         </div>
       </section>

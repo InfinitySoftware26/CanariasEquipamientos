@@ -110,6 +110,12 @@ export class ReportsService {
 
       monto: Number(payment.amount),
 
+      recargoTransferencia: Number(payment.transferSurcharge),
+
+      recargoAplicado: payment.transferSurchargeApplied ? "Sí" : "No",
+
+      totalRecibido: Number(payment.totalReceived),
+
       metodo: payment.method,
     }));
 
@@ -138,6 +144,21 @@ export class ReportsService {
         header: "Monto",
         key: "monto",
         width: 15,
+      },
+      {
+        header: "Recargo transferencia",
+        key: "recargoTransferencia",
+        width: 22,
+      },
+      {
+        header: "Recargo aplicado",
+        key: "recargoAplicado",
+        width: 18,
+      },
+      {
+        header: "Total recibido",
+        key: "totalRecibido",
+        width: 18,
       },
       {
         header: "Método",
@@ -259,10 +280,13 @@ export class ReportsService {
 
   // ─── SPRINT 05 · FINANCIERO ───────────────────────────────────────────────
 
-  async cashboxClosurePdf(cashboxId: string): Promise<Buffer> {
-    const cashbox = await this.cashboxService.findById(cashboxId);
+  async cashboxClosurePdf(
+    cashboxId: string,
+    societyId: string,
+  ): Promise<Buffer> {
+    const cashbox = await this.cashboxService.findById(cashboxId, societyId);
 
-    const balance = await this.cashboxService.getBalance(cashboxId);
+    const balance = await this.cashboxService.getBalance(cashboxId, societyId);
 
     return buildPdfTable(
       `Cierre de Caja — ${new Date(cashbox.openingDate).toLocaleDateString(

@@ -30,8 +30,15 @@ export default function AdminDashboard() {
 
   const user = useAuthStore((state) => state.user);
 
-  const { loading, error, metrics, pipeline, activities, recentSales } =
-    useAdminDashboard();
+  const {
+    loading,
+    error,
+    metrics,
+    pipeline,
+    activities,
+    recentSales,
+    pendingClosures,
+  } = useAdminDashboard();
 
   // ============================================================
   // LOADING
@@ -273,7 +280,9 @@ export default function AdminDashboard() {
               <div>
                 <p className="text-sm text-white/50">Cierres</p>
 
-                <p className="mt-2 text-3xl font-bold text-white">0</p>
+                <p className="mt-2 text-3xl font-bold text-white">
+                  {pendingClosures}
+                </p>
               </div>
 
               <div className="rounded-xl bg-white/5 p-3">

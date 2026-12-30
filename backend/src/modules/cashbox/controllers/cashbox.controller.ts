@@ -37,15 +37,15 @@ export class CashboxController {
 
   @Get(':id')
   @ApiOperation({ summary: 'Detalle de caja' })
-  findOne(@Param('id', ParseUUIDPipe) id: string) {
-    return this.cashboxService.findById(id);
+  findOne(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: JwtPayload) {
+    return this.cashboxService.findById(id, user.societyId);
   }
 
   @Get(':id/balance')
   @Roles(StaffRole.ADMIN, StaffRole.MANAGER, StaffRole.SUPER_ADMIN)
   @ApiOperation({ summary: 'Saldo calculado por el sistema para la caja' })
-  getBalance(@Param('id', ParseUUIDPipe) id: string) {
-    return this.cashboxService.getBalance(id);
+  getBalance(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: JwtPayload) {
+    return this.cashboxService.getBalance(id, user.societyId);
   }
 
   @Post()
@@ -59,7 +59,11 @@ export class CashboxController {
   @Roles(StaffRole.ADMIN, StaffRole.MANAGER, StaffRole.SUPER_ADMIN)
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Cerrar caja' })
-  close(@Param('id', ParseUUIDPipe) id: string, @Body() dto: CloseCashboxDto) {
-    return this.cashboxService.close(id, dto);
+  close(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CloseCashboxDto,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return this.cashboxService.close(id, dto, user.societyId);
   }
 }

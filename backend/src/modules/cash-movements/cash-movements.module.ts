@@ -6,9 +6,14 @@ import { CashMovementsRepository } from './repositories/cash-movements.repositor
 import { CashMovement } from './entities/cash-movement.entity';
 import { CASH_MOVEMENTS_REPOSITORY } from './interfaces/cash-movements-repository.interface';
 import { CashboxModule } from '../cashbox/cashbox.module';
+import { FinancialAccountsModule } from "../financial-accounts/financial-accounts.module";
 
 @Module({
-  imports: [TypeOrmModule.forFeature([CashMovement]), CashboxModule],
+  imports: [
+    TypeOrmModule.forFeature([CashMovement]),
+    CashboxModule,
+    FinancialAccountsModule,
+  ],
   controllers: [CashMovementsController],
   providers: [
     CashMovementsService,

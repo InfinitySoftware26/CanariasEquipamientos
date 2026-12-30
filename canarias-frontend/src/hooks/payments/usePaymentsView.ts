@@ -32,7 +32,11 @@ export function usePaymentsView(payments: Payment[]) {
     return {
       total: payments.length,
 
-      amount: payments.reduce((sum, p) => sum + Number(p.amount), 0),
+      amount: payments.reduce(
+        (sum, payment) =>
+          sum + Number(payment.totalReceived ?? payment.amount),
+        0,
+      ),
 
       cash: payments.filter((p) => p.method === "cash").length,
 
@@ -54,20 +58,16 @@ export function usePaymentsView(payments: Payment[]) {
       value: "transfer",
     },
     {
-      label: "Débito",
-      value: "debit_card",
-    },
-    {
-      label: "Crédito",
-      value: "credit_card",
-    },
-    {
-      label: "Mercado Pago",
-      value: "mercado_pago",
+      label: "Tarjeta",
+      value: "card",
     },
     {
       label: "Cheque",
       value: "check",
+    },
+    {
+      label: "Medio mixto",
+      value: "mixed",
     },
   ];
 

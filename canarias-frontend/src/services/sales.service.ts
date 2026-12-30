@@ -162,14 +162,24 @@ export async function assignCollector(saleId: string, collectorId: string) {
   return true;
 }
 
-export async function deliverSale(id: string) {
+export async function deliverSale(
+  id: string,
+  documents: {
+    productDelivered: true;
+    dniCopyReceived?: boolean;
+    contractReceived?: boolean;
+    utilityBillReceived?: boolean;
+  },
+) {
   const token = useAuthStore.getState().accessToken;
 
   const res = await apiFetch(`/sales/${id}/deliver`, {
     method: "PATCH",
     headers: {
+      "Content-Type": "application/json",
       Authorization: `Bearer ${token}`,
     },
+    body: JSON.stringify(documents),
   });
 
   if (!res.ok) {

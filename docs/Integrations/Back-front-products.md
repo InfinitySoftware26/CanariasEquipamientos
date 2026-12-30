@@ -62,7 +62,6 @@ export interface Product {
   price: number;
   costPrice?: number | null;
   supplierId?: string | null;
-  hasStockControl: boolean;
   isReturned: boolean;
   status: ProductStatus;
   societyId: string;
@@ -656,7 +655,12 @@ Products queda integrado cuando:
 
 # Estado
 
-Documento actualizado Sprint 05.
-Backend pendiente de agregado de funcionalidades.
-Frontend pendiente.
-Integración Back ↔ Front pendiente.
+`supplierId`, `isReturned`, el historial de cambios de precio, el aumento
+global transaccional, el historial y las estadísticas de ventas y el ranking
+de más vendidos están conectados al backend desde la vista de Productos.
+El frontend TypeScript compila y la interfaz conserva confirmación antes de
+cambiar precios. El módulo de Stock se consume desde `/stock`: los balances,
+necesidades, pedidos, recepciones y movimientos se obtienen del backend; la
+operación está disponible para ADMIN, MANAGER y SUPER_ADMIN. Las entregas
+aprobadas generan necesidades y el stock se descuenta una sola vez al
+confirmar la entrega. Consultar `docs/Api/Stock.md` para los contratos.

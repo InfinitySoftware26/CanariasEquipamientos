@@ -8,6 +8,7 @@ import {
 } from "@/types/rotue-sheets/routeSheets.types";
 
 import { RouteSheetStatusBadge } from "./RouteSheetStatusBadge";
+import { RouteSheetPdfDownload } from "./RouteSheetPdfDownload";
 
 interface Props {
   routeSheet: RouteSheetDetail;
@@ -75,7 +76,9 @@ export function RouteSheetHeader({ routeSheet, onStatusChange }: Props) {
         </div>
       </div>
 
-      <div className="mt-8 flex gap-3">
+      <div className="mt-8 flex flex-wrap gap-3">
+        <RouteSheetPdfDownload routeSheetId={routeSheet.routeSheetId} />
+
         {routeSheet.status === RouteSheetStatus.PENDING && (
           <button
             onClick={() => onStatusChange?.(RouteSheetStatus.IN_PROGRESS)}
@@ -110,6 +113,7 @@ export function RouteSheetHeader({ routeSheet, onStatusChange }: Props) {
           </button>
         )}
       </div>
+
     </section>
   );
 }

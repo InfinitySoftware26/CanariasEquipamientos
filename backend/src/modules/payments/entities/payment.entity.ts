@@ -27,6 +27,27 @@ export class Payment {
   @Column({ type: 'decimal', precision: 12, scale: 2 })
   amount!: number;
 
+  @Column({
+    name: 'transfer_surcharge',
+    type: 'decimal',
+    precision: 12,
+    scale: 2,
+    default: 0,
+  })
+  transferSurcharge!: number;
+
+  @Column({
+    name: 'total_received',
+    type: 'decimal',
+    precision: 12,
+    scale: 2,
+    default: 0,
+  })
+  totalReceived!: number;
+
+  @Column({ name: 'transfer_surcharge_applied', default: false })
+  transferSurchargeApplied!: boolean;
+
   @Column({ type: 'enum', enum: PaymentMethod, default: PaymentMethod.CASH })
   method!: PaymentMethod;
 

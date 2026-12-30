@@ -39,6 +39,12 @@ import { NotificationsService } from "../../notifications/services/notifications
 import { StaffRole } from "../../../common/enums/staff-role.enum";
 
 import { NotificationType } from "../../../common/enums/notification-type.enum";
+import { DataSource } from "typeorm";
+import { Cashbox } from "../../cashbox/entities/cashbox.entity";
+import { CashboxStatus } from "../../../common/enums/cashbox-status.enum";
+import { CashMovement } from "../../cash-movements/entities/cash-movement.entity";
+import { CashMovementType } from "../../../common/enums/cash-movement-type.enum";
+import { FinancialAccountsService } from "../../financial-accounts/services/financial-accounts.service";
 
 @Injectable()
 export class ClosuresService {
@@ -55,6 +61,10 @@ export class ClosuresService {
     private readonly staffService: StaffService,
 
     private readonly notificationsService: NotificationsService,
+
+    private readonly dataSource: DataSource,
+
+    private readonly financialAccounts: FinancialAccountsService,
   ) {}
 
   // ============================================================
@@ -255,17 +265,86 @@ export class ClosuresService {
     dto: ValidateClosureDto,
     user: JwtPayload,
   ): Promise<void> {
-    const closure = await this.findById(id);
+    await this.dataSource.transaction(async (manager) => {
+      const closureRepo = manager.getRepository(DailyClosure);
+      const closure = await closureRepo.findOne({
+        where: { closureId: id, societyId: user.societyId },
+        lock: { mode: "pessimistic_write" },
+      });
+      if (!closure) throw new NotFoundException(`Cierre ${id} no encontrado`);
+      if (closure.status !== DailyClosureStatus.PENDING) {
+        if (
+          dto.status === "validated" &&
+          closure.status === DailyClosureStatus.VALIDATED
+        ) {
+          return;
+        }
+        throw new BadRequestException("El cierre ya fue validado");
+      }
 
-    if (closure.status !== DailyClosureStatus.PENDING) {
-      throw new BadRequestException("El cierre ya fue validado");
-    }
+      if (dto.status === "rejected") {
+        await closureRepo.update(
+          { closureId: id, societyId: user.societyId },
+          { status: DailyClosureStatus.REJECTED, validatedBy: user.sub },
+        );
+        return;
+      }
+      if (!dto.accountId) {
+        throw new BadRequestException(
+          "Seleccioná la cuenta financiera receptora de la rendición",
+        );
+      }
+      const cashbox = await manager.getRepository(Cashbox).findOne({
+        where: { societyId: user.societyId, status: CashboxStatus.OPEN },
+        lock: { mode: "pessimistic_write" },
+      });
+      if (!cashbox) {
+        throw new BadRequestException(
+          "Debe existir una caja abierta para validar una rendición",
+        );
+      }
+      const account = await this.financialAccounts.lockActive(
+        manager,
+        dto.accountId,
+        user.societyId,
+      );
+      const movementRepo = manager.getRepository(CashMovement);
+      const existingMovement = await movementRepo.findOne({
+        where: {
+          societyId: user.societyId,
+          sourceType: "daily_closure",
+          sourceId: closure.closureId,
+        },
+      });
+      if (existingMovement) {
+        throw new BadRequestException(
+          "La rendición ya tiene un movimiento financiero asociado",
+        );
+      }
 
-    const status =
-      dto.status === "validated"
-        ? DailyClosureStatus.VALIDATED
-        : DailyClosureStatus.REJECTED;
-
-    await this.closuresRepo.updateStatus(id, status, user.sub);
+      if (Number(closure.totalCollected) > 0) {
+        await movementRepo.save(
+          movementRepo.create({
+            cashboxId: cashbox.cashboxId,
+            societyId: user.societyId,
+            staffId: user.sub,
+            accountId: account.accountId,
+            destinationAccountId: null,
+            type: CashMovementType.INCOME,
+            amount: Number(closure.totalCollected),
+            concept: `Rendición del cobrador ${closure.staffId}`,
+            relatedPaymentId: null,
+            relatedSupplierPaymentId: null,
+            relatedClosureId: closure.closureId,
+            sourceType: "daily_closure",
+            sourceId: closure.closureId,
+          }),
+        );
+      }
+      await closureRepo.update(
+        { closureId: id, societyId: user.societyId },
+        { status: DailyClosureStatus.VALIDATED, validatedBy: user.sub },
+      );
+    });
   }
 }

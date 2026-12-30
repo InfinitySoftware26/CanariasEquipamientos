@@ -132,6 +132,8 @@ Cada movimiento contiene actualmente:
 * movementId;
 * cashboxId;
 * societyId;
+* accountId;
+* destinationAccountId (transferencias);
 * staffId;
 * type;
 * amount;
@@ -171,6 +173,7 @@ Registrar un nuevo movimiento financiero.
 ```json
 {
   "cashboxId": "uuid",
+  "accountId": "uuid",
   "type": "expense",
   "amount": 5000,
   "concept": "Compra de insumos de oficina"
@@ -223,7 +226,8 @@ Cuando el movimiento corresponde a un pago a proveedor puede incluir:
 | Campo                    | Regla                            |
 | ------------------------ | -------------------------------- |
 | cashboxId                | UUID requerido                   |
-| type                     | `income`, `expense` o `transfer` |
+| accountId                | UUID requerido                   |
+| type                     | `income` o `expense`             |
 | amount                   | número positivo                  |
 | concept                  | requerido                        |
 | relatedPaymentId         | UUID opcional                    |
@@ -275,39 +279,28 @@ El importe disminuye el saldo calculado.
 
 # TRANSFER
 
-Actualmente el backend reconoce:
+Las transferencias se registran en:
 
-```text
-transfer
+```http
+POST /cash-movements/transfer
 ```
 
-como tipo de movimiento.
+Body:
 
-La implementación actual registra el movimiento asociado a una única `cashboxId`.
-
-Por lo tanto, **la API actual todavía no representa una transferencia completa entre dos cuentas con origen y destino**.
-
----
-
-# Evolución de TRANSFER
-
-Según las reglas de negocio definidas, una transferencia deberá representar:
-
-```text
-Cuenta origen
-        ↓
-     importe
-        ↓
-Cuenta destino
+```json
+{
+  "cashboxId": "uuid",
+  "sourceAccountId": "uuid",
+  "destinationAccountId": "uuid",
+  "amount": 5000,
+  "concept": "Transferencia entre cuentas",
+  "idempotencyKey": "uuid"
+}
 ```
 
-y deberá:
-
-* disminuir el saldo de la cuenta origen;
-* aumentar el saldo de la cuenta destino;
-* no modificar el dinero total de la sociedad.
-
-La adaptación de la API queda pendiente y deberá realizarse manteniendo compatibilidad con las rutas existentes.
+La operación es atómica, requiere caja abierta, cuentas activas de la misma
+sociedad, cuentas distintas y saldo suficiente en el origen. La clave UUID
+evita duplicar una transferencia ante reintentos.
 
 ---
 
@@ -421,30 +414,19 @@ Actualmente los movimientos registran:
 
 ---
 
-# Consideraciones Actuales
+# Consideraciones de implementación
 
-El modelo existente está basado en `Cashbox`.
-
-La evolución definida para el proyecto contempla utilizar cuentas financieras configurables para representar diferentes lugares donde puede encontrarse el dinero.
-
-No se deberán crear módulos independientes para cada cuenta.
+Cada movimiento se asocia a una caja abierta y una cuenta financiera. El saldo
+por cuenta y el total social se calculan en backend.
 
 ---
 
-# Evolución Prevista
+# Trazabilidad e idempotencia
 
-El módulo deberá poder evolucionar hacia:
-
-* cuentas financieras configurables;
-* transferencias con origen y destino;
-* Fondo de Gestión;
-* referencias a rendiciones;
-* referencias a cierres;
-* mayor clasificación de movimientos;
-* reportes financieros básicos;
-* automatización de operaciones actualmente gestionadas mediante Excel.
-
-La lógica actual de movimientos deberá mantenerse como base de la evolución.
+Las transferencias conservan origen/destino. Los egresos a proveedores conservan
+el pago relacionado y las rendiciones validadas conservan su cierre de origen.
+Los pagos y transferencias se escriben de forma atómica; los identificadores de
+origen únicos evitan impactos duplicados.
 
 ---
 
@@ -460,16 +442,9 @@ Implementado:
 * creación de movimientos;
 * INCOME;
 * EXPENSE;
-* TRANSFER;
+* transferencias atómicas entre cuentas;
 * relación con pagos de clientes;
-* relación con pagos a proveedores.
-
-Pendiente:
-
-* modelo de cuentas financieras;
-* origen y destino de transferencias;
-* Fondo de Gestión;
-* relación directa con rendiciones/liquidaciones;
-* restricciones específicas de visibilidad del Fondo de Gestión.
+* egresos por pago a proveedor con recibo y selección de cuenta;
+* ingresos únicos por rendiciones validadas.
 
 Documento actualizado Sprint 05.

@@ -32,6 +32,7 @@ import {
 import { CreateSaleDto } from "../dto/create-sale.dto";
 import { ValidateSaleDto } from "../dto/validate-sale.dto";
 import { FailDeliveryDto } from "../dto/fail-delivery.dto";
+import { DeliverSaleDto } from "../dto/deliver-sale.dto";
 import { CloseSaleDto } from "../dto/close-sale.dto";
 import { ScheduleDeliveryDto } from "../dto/schedule-delivery.dto";
 import { ConfigureCollectionScheduleDto } from "../dto/configure-collection-schedule.dto";
@@ -44,6 +45,7 @@ import { Installment } from "../../installments/entities/installment.entity";
 import { Society } from "../../societies/entities/society.entity";
 
 import { FinancingService } from "../../financing/services/financing.service";
+import { StockService } from "../../stock/services/stock.service";
 
 import { SaleStatus } from "../../../common/enums/sale-status.enum";
 import { ValidationStep } from "../../../common/enums/validation-step.enum";
@@ -83,6 +85,8 @@ export class SalesService {
     private readonly societyRepo: Repository<Society>,
 
     private readonly financingService: FinancingService,
+
+    private readonly stockService: StockService,
   ) {}
 
   // ─────────────────────────────────────────────────────────────
@@ -737,10 +741,11 @@ export class SalesService {
 
     if (
       role === StaffRole.COLLECTOR &&
-      sale.assignedCollectorId &&
       sale.assignedCollectorId !== staffId
     ) {
-      throw new ForbiddenException("No eres el cobrador asignado a esta venta");
+      throw new ForbiddenException(
+        "Debes ser el cobrador asignado a esta venta",
+      );
     }
 
     // ============================================================
@@ -763,6 +768,18 @@ export class SalesService {
         : SaleStatus.ENVIRONMENTAL_REJECTED;
 
     await this.salesRepo.updateStatus(saleId, newStatus);
+
+    if (dto.status === "approved") {
+      await this.stockService.ensureRequirementsForSale(
+        saleId,
+        sale.societyId,
+        sale.products.map(({ saleProductId, productId, quantity }) => ({
+          saleProductId,
+          productId,
+          quantity,
+        })),
+      );
+    }
 
     // ============================================================
     // CUOTAS
@@ -1276,10 +1293,7 @@ export class SalesService {
   async deliver(
     saleId: string,
     user: JwtPayload,
-    documents?: Pick<
-      SaleValidation,
-      "dniCopyReceived" | "contractReceived" | "utilityBillReceived"
-    >,
+    dto: DeliverSaleDto,
   ): Promise<void> {
     const { staffId, name, role } = this.extractUser(user);
 
@@ -1293,10 +1307,17 @@ export class SalesService {
 
     if (
       role === StaffRole.COLLECTOR &&
-      sale.assignedCollectorId &&
       sale.assignedCollectorId !== staffId
     ) {
-      throw new ForbiddenException("No eres el cobrador asignado a esta venta");
+      throw new ForbiddenException(
+        "Debes ser el cobrador asignado a esta venta",
+      );
+    }
+
+    if (dto.productDelivered !== true) {
+      throw new BadRequestException(
+        "Debes confirmar que el producto fue entregado",
+      );
     }
 
     /*
@@ -1315,31 +1336,60 @@ export class SalesService {
      */
     await this.generateInstallments(sale, sale.deliveryDate);
 
+    if (sale.firstInstallmentOnDelivery) {
+      const firstInstallment = await this.installmentRepo.findOne({
+        where: { saleId, installmentNumber: 1 },
+      });
+
+      if (
+        !firstInstallment ||
+        firstInstallment.status !== InstallmentStatus.PAID ||
+        Number(firstInstallment.remainingAmount) > 0
+      ) {
+        throw new BadRequestException(
+          "No se puede confirmar la entrega hasta que la primera cuota esté cobrada completamente",
+        );
+      }
+    }
+
+    await this.stockService.ensureRequirementsForSale(
+      saleId,
+      sale.societyId,
+      sale.products.map(({ saleProductId, productId, quantity }) => ({
+        saleProductId,
+        productId,
+        quantity,
+      })),
+    );
+    await this.stockService.consumeSaleDelivery(
+      saleId,
+      sale.societyId,
+      staffId,
+    );
+
     await this.salesRepo.updateStatus(saleId, SaleStatus.DELIVERED);
 
     /*
      * La documentación se recibe al entregar el producto.
      * Es opcional: lo que no se tilda queda registrado como false.
      */
-    if (documents) {
-      await this.validationsRepo.create({
-        saleId,
+    await this.validationsRepo.create({
+      saleId,
 
-        staffId,
+      staffId,
 
-        step: ValidationStep.DELIVERY,
+      step: ValidationStep.DELIVERY,
 
-        status: ValidationStatus.APPROVED,
+      status: ValidationStatus.APPROVED,
 
-        dniCopyReceived: documents.dniCopyReceived ?? false,
+      dniCopyReceived: dto.dniCopyReceived ?? false,
 
-        contractReceived: documents.contractReceived ?? false,
+      contractReceived: dto.contractReceived ?? false,
 
-        utilityBillReceived: documents.utilityBillReceived ?? false,
+      utilityBillReceived: dto.utilityBillReceived ?? false,
 
-        validatedAt: new Date(),
-      });
-    }
+      validatedAt: new Date(),
+    });
 
     await this.historyRepo.create({
       saleId,
@@ -1379,10 +1429,11 @@ export class SalesService {
 
     if (
       role === StaffRole.COLLECTOR &&
-      sale.assignedCollectorId &&
       sale.assignedCollectorId !== staffId
     ) {
-      throw new ForbiddenException("No eres el cobrador asignado a esta venta");
+      throw new ForbiddenException(
+        "Debes ser el cobrador asignado a esta venta",
+      );
     }
 
     const attemptCount = await this.deliveryAttemptsRepo.countBySale(saleId);
@@ -1434,28 +1485,35 @@ export class SalesService {
       );
     }
 
-    let firstInstallment: Installment | null = null;
+    const deliveryValidations = await this.validationsRepo.findBySale(saleId);
+    const contractReceived = deliveryValidations.some(
+      (validation) =>
+        validation.step === ValidationStep.DELIVERY &&
+        validation.status === ValidationStatus.APPROVED &&
+        validation.contractReceived === true,
+    );
 
-    /*
-     * Si el negocio cobra cuota 1 con la entrega,
-     * Administración sólo puede cerrar cuando ese
-     * dinero ya fue registrado en el sistema.
-     */
+    if (!contractReceived) {
+      throw new BadRequestException(
+        "No se puede cerrar la venta hasta que el contrato firmado esté registrado",
+      );
+    }
+
+    const firstInstallment = await this.installmentRepo.findOne({
+      where: {
+        saleId,
+
+        installmentNumber: 1,
+      },
+    });
+
+    if (!firstInstallment) {
+      throw new BadRequestException(
+        "No se encontró la primera cuota de la venta",
+      );
+    }
+
     if (sale.firstInstallmentOnDelivery) {
-      firstInstallment = await this.installmentRepo.findOne({
-        where: {
-          saleId,
-
-          installmentNumber: 1,
-        },
-      });
-
-      if (!firstInstallment) {
-        throw new BadRequestException(
-          "No se encontró la primera cuota de la venta",
-        );
-      }
-
       if (
         firstInstallment.status !== InstallmentStatus.PAID ||
         Number(firstInstallment.remainingAmount) > 0
@@ -1464,6 +1522,10 @@ export class SalesService {
           "No se puede cerrar la venta hasta que la primera cuota haya sido cobrada completamente",
         );
       }
+    } else if (Number(firstInstallment.paidAmount) <= 0) {
+      throw new BadRequestException(
+        "No se puede cerrar la venta hasta que se haya registrado el primer pago",
+      );
     }
 
     const finalDeliveryDate = dto.deliveryDate ?? sale.deliveryDate;
@@ -1547,6 +1609,16 @@ export class SalesService {
     });
 
     const updatedSale = await this.findById(saleId);
+
+    await this.stockService.ensureRequirementsForSale(
+      saleId,
+      updatedSale.societyId,
+      updatedSale.products.map(({ saleProductId, productId, quantity }) => ({
+        saleProductId,
+        productId,
+        quantity,
+      })),
+    );
 
     await this.generateInstallments(updatedSale, dto.deliveryDate);
 

@@ -175,7 +175,8 @@ export default function ManagerDashboard() {
 
   const monthlyCollections = useMemo(() => {
     return monthlyPayments.reduce(
-      (total, payment) => total + Number(payment.amount ?? 0),
+      (total, payment) =>
+        total + Number(payment.totalReceived ?? payment.amount ?? 0),
       0,
     );
   }, [monthlyPayments]);

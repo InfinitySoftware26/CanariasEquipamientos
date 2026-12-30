@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { useSellerSales } from "@/hooks/seller/useSellerSale";
 
 export function useSellerCommissions() {
-  const { sales, loading, error } = useSellerSales();
+  const { sales, loading, error, refresh } = useSellerSales();
 
   const data = useMemo(() => {
     const closedSales = sales.filter(
@@ -59,6 +59,7 @@ export function useSellerCommissions() {
 
   return {
     ...data,
+    refresh,
     loading,
     error,
   };

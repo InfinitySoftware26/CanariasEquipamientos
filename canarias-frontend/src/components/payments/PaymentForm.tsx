@@ -11,10 +11,9 @@ import {
 const METHODS: { value: PaymentMethod; label: string }[] = [
   { value: "cash", label: "Efectivo" },
   { value: "transfer", label: "Transferencia" },
-  { value: "debit_card", label: "Débito" },
-  { value: "credit_card", label: "Crédito" },
-  { value: "mercado_pago", label: "Mercado Pago" },
+  { value: "card", label: "Tarjeta" },
   { value: "check", label: "Cheque" },
+  { value: "mixed", label: "Medio mixto" },
 ];
 
 export function PaymentForm() {
@@ -27,10 +26,16 @@ export function PaymentForm() {
     installmentId: "",
     notes: "",
   });
+  const [applyTransferSurcharge, setApplyTransferSurcharge] = useState(true);
   const [loading, setLoading] = useState(false),
     [error, setError] = useState("");
   const set = (key: keyof typeof form, value: string) =>
     setForm((x) => ({ ...x, [key]: value }));
+  const baseAmount = Number(form.amount) || 0;
+  const transferSurcharge =
+    form.method === "transfer" && applyTransferSurcharge
+      ? Math.round((baseAmount * 0.21 + Number.EPSILON) * 100) / 100
+      : 0;
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
@@ -48,6 +53,8 @@ export function PaymentForm() {
       clientId: form.clientId.trim(),
       amount,
       method: form.method,
+      applyTransferSurcharge:
+        form.method === "transfer" && applyTransferSurcharge,
     };
     if (form.installmentId.trim())
       payload.installmentId = form.installmentId.trim();
@@ -98,7 +105,9 @@ export function PaymentForm() {
           />
         </div>
         <div>
-          <label className="mb-2 block text-sm text-white/70">Monto</label>
+          <label className="mb-2 block text-sm text-white/70">
+            Monto base del pago
+          </label>
           <input
             required
             type="number"
@@ -110,13 +119,42 @@ export function PaymentForm() {
             className="w-full rounded-xl bg-slate-900 p-3 text-white outline-none ring-1 ring-white/10 focus:ring-[#F5A300]"
           />
         </div>
+        {form.method === "transfer" && (
+          <div className="md:col-span-2">
+            <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-amber-400/20 bg-amber-400/5 p-4">
+              <input
+                type="checkbox"
+                checked={applyTransferSurcharge}
+                onChange={(event) =>
+                  setApplyTransferSurcharge(event.target.checked)
+                }
+                className="mt-1 h-4 w-4 accent-[#F5A300]"
+              />
+              <span className="text-sm text-white/80">
+                Aplicar recargo del 21% por transferencia. El recargo no se
+                imputa a la cuota.
+              </span>
+            </label>
+            <div className="mt-3 flex flex-wrap justify-between gap-2 text-sm text-white/60">
+              <span>Recargo: ${transferSurcharge.toLocaleString("es-AR")}</span>
+              <span className="font-semibold text-white">
+                Total recibido: $
+                {(baseAmount + transferSurcharge).toLocaleString("es-AR")}
+              </span>
+            </div>
+          </div>
+        )}
         <div>
           <label className="mb-2 block text-sm text-white/70">
             Método de pago
           </label>
           <select
             value={form.method}
-            onChange={(e) => set("method", e.target.value)}
+            onChange={(e) => {
+              const method = e.target.value as PaymentMethod;
+              set("method", method);
+              if (method === "transfer") setApplyTransferSurcharge(true);
+            }}
             className="w-full rounded-xl bg-slate-900 p-3 text-white outline-none ring-1 ring-white/10 focus:ring-[#F5A300]"
           >
             {METHODS.map((m) => (

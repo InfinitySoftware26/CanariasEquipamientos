@@ -14,8 +14,24 @@ import { useSellerCommissions } from "@/hooks/seller/useSellerCommission";
 import { CommissionCard } from "@/components/sale/details/ComissionCard";
 
 export default function SellerCommissionsPage() {
-  const { closedSales, monthlyCommission, totalCommission, averageCommission } =
-    useSellerCommissions();
+  const {
+    closedSales,
+    monthlyCommission,
+    totalCommission,
+    averageCommission,
+    monthlyHistory,
+    loading,
+    error,
+    refresh,
+  } = useSellerCommissions();
+  const maxMonthlyCommission = Math.max(
+    ...monthlyHistory.map((item) => item.total),
+    1,
+  );
+  const monthLabel = (month: number) =>
+    new Intl.DateTimeFormat("es-AR", { month: "short" })
+      .format(new Date(new Date().getFullYear(), month, 1))
+      .replace(".", "");
 
   return (
     <div className="space-y-8">
@@ -26,6 +42,25 @@ export default function SellerCommissionsPage() {
           Seguimiento de las comisiones generadas por tus ventas cerradas.
         </p>
       </section>
+
+      {error && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-500/20 bg-red-500/5 p-4 text-sm text-red-300">
+          <span role="alert">{error}</span>
+          <button
+            type="button"
+            onClick={refresh}
+            className="font-semibold underline"
+          >
+            Reintentar
+          </button>
+        </div>
+      )}
+
+      {loading && (
+        <p className="text-sm text-white/50" role="status">
+          Cargando comisiones...
+        </p>
+      )}
 
       <section className="grid gap-5 lg:grid-cols-4">
         <CommissionCard
@@ -67,9 +102,49 @@ export default function SellerCommissionsPage() {
           </h2>
         </div>
 
-        <div className="flex h-72 items-center justify-center rounded-2xl border border-dashed border-white/10 text-white/40">
-          Próximamente gráfico mensual
-        </div>
+        {monthlyHistory.every((item) => item.total === 0) ? (
+          <div className="flex h-72 items-center justify-center rounded-2xl border border-dashed border-white/10 text-center text-white/40">
+            Todavía no hay comisiones de ventas cerradas para este año.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <div className="grid h-72 min-w-[720px] grid-cols-12 gap-3 rounded-2xl border border-white/5 bg-black/10 px-4 pb-4 pt-6">
+              {monthlyHistory.map((item) => {
+                const barHeight =
+                  item.total === 0
+                    ? 0
+                    : Math.max(
+                        (item.total / maxMonthlyCommission) * 100,
+                        4,
+                      );
+
+                return (
+                  <div
+                    key={item.month}
+                    className="flex min-w-0 flex-col items-center justify-end gap-2"
+                    title={`${monthLabel(item.month)}: $${item.total.toLocaleString("es-AR")}`}
+                  >
+                    <span className="w-full truncate text-center text-[10px] text-white/45">
+                      {item.total > 0
+                        ? `$${item.total.toLocaleString("es-AR")}`
+                        : ""}
+                    </span>
+                    <div className="flex h-full w-full items-end justify-center">
+                      <div
+                        className="w-full max-w-10 rounded-t-md bg-[#F5A300] transition-all"
+                        style={{ height: `${barHeight}%` }}
+                        aria-label={`${monthLabel(item.month)}: $${item.total.toLocaleString("es-AR")}`}
+                      />
+                    </div>
+                    <span className="text-xs capitalize text-white/55">
+                      {monthLabel(item.month)}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </section>
 
       <section className="rounded-3xl border border-white/10 bg-[#111827] shadow-xl">

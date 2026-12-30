@@ -35,7 +35,12 @@ export class PaymentsController {
   constructor(private readonly paymentsService: PaymentsService) {}
 
   @Get()
-  @Roles(StaffRole.ADMIN, StaffRole.MANAGER, StaffRole.SUPER_ADMIN)
+  @Roles(
+    StaffRole.ADMIN,
+    StaffRole.MANAGER,
+    StaffRole.SUPER_ADMIN,
+    StaffRole.COLLECTOR,
+  )
   @ApiQuery({ name: "saleId", required: false })
   @ApiQuery({ name: "clientId", required: false })
   @ApiQuery({ name: "staffId", required: false })
@@ -50,6 +55,14 @@ export class PaymentsController {
     @Query("from") from?: string,
     @Query("to") to?: string,
   ) {
+    if (user.role === StaffRole.COLLECTOR) {
+      return this.paymentsService.findBySociety(user.societyId, {
+        from,
+        to,
+        staffId: user.sub,
+      });
+    }
+
     return this.paymentsService.findBySociety(user.societyId, {
       saleId,
       clientId,
@@ -75,7 +88,6 @@ export class PaymentsController {
   @Roles(
     StaffRole.ADMIN,
     StaffRole.MANAGER,
-    StaffRole.COLLECTOR,
     StaffRole.SUPER_ADMIN,
   )
   @ApiOperation({

@@ -59,6 +59,25 @@ extensiones y `search_path` esperados. Crea el esquema canónico y registra el
 baseline. No usarlo para reparar o adoptar una base existente. TypeORM mantiene
 `synchronize: false` y las migraciones no se ejecutan al iniciar la API.
 
+### Entorno local aislado junto a PostgreSQL 15
+
+Si ya hay contenedores anteriores usando los puertos habituales, se puede
+levantar un entorno paralelo sin detenerlos:
+
+```sh
+docker compose -p canarias-pg17-local -f docker-compose.yml -f docker-compose.local-pg17.yml up -d --build
+docker compose -p canarias-pg17-local -f docker-compose.yml -f docker-compose.local-pg17.yml exec backend pnpm run db:install
+docker compose -p canarias-pg17-local -f docker-compose.yml -f docker-compose.local-pg17.yml exec backend pnpm run db:schema:check
+docker compose -p canarias-pg17-local -f docker-compose.yml -f docker-compose.local-pg17.yml exec backend pnpm run migration:run
+docker compose -p canarias-pg17-local -f docker-compose.yml -f docker-compose.local-pg17.yml exec backend pnpm run seed:dev
+```
+
+Este override publica PostgreSQL en `5434`, la API en `3002` y el frontend en
+`3003`; usa un nombre de proyecto y contenedores distintos. Requiere que
+`backend/.env` tenga secretos locales de desarrollo y las variables requeridas
+por `seed:dev`. El volumen de PostgreSQL 17 es nuevo y separado del volumen
+anterior.
+
 El frontend está en `http://localhost:3000` y la API en
 `http://localhost:3001/api/v1`; su comprobación está en `/api/v1/health`.
 Ver el estado con `docker compose ps` y los logs con

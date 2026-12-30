@@ -5,6 +5,7 @@ import {
   IsEnum,
   IsOptional,
   IsString,
+  IsBoolean,
 } from "class-validator";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { PaymentMethod } from "../../../common/enums/payment-method.enum";
@@ -18,7 +19,7 @@ export class CreatePaymentDto {
   @IsUUID()
   clientId!: string;
 
-  @ApiProperty({ example: 15000, description: "Monto cobrado" })
+  @ApiProperty({ example: 15000, description: "Monto base que se imputa" })
   @IsNumber()
   @IsPositive()
   amount!: number;
@@ -28,7 +29,16 @@ export class CreatePaymentDto {
   method!: PaymentMethod;
 
   @ApiPropertyOptional({
-    description: "Cuota a imputar automáticamente por el monto total del pago",
+    description:
+      "Aplica el recargo del 21% solo cuando method es transfer. Por defecto está habilitado para transferencias.",
+    default: true,
+  })
+  @IsOptional()
+  @IsBoolean()
+  applyTransferSurcharge?: boolean;
+
+  @ApiPropertyOptional({
+    description: "Cuota a imputar automáticamente por el monto base del pago",
   })
   @IsOptional()
   @IsUUID()

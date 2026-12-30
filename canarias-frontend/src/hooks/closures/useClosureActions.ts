@@ -7,11 +7,15 @@ import { validateClosure } from "@/services/closures/closures.service";
 export function useClosureActions() {
   const [loading, setLoading] = useState(false);
 
-  const approve = async (id: string, observations?: string) => {
+  const approve = async (
+    id: string,
+    accountId: string,
+    observations?: string,
+  ) => {
     try {
       setLoading(true);
 
-      await validateClosure(id, { status: "validated", observations });
+      await validateClosure(id, { status: "validated", accountId, observations });
     } finally {
       setLoading(false);
     }

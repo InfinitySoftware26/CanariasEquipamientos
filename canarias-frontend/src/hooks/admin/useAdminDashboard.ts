@@ -1,12 +1,14 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { useSales } from "../sales/useSale";
 
 import { Sale } from "@/types/sales/sale.type";
 
 import { normalizeSaleStatus } from "@/types/sales/saleStatus.mapper";
+import { getClosures } from "@/services/closures/closures.service";
+import { DailyClosure } from "@/types/closures/closure.types";
 
 export interface DashboardMetrics {
   totalSales: number;
@@ -55,7 +57,50 @@ export interface DashboardActivity {
 }
 
 export function useAdminDashboard() {
-  const { sales, loading, error, refresh } = useSales();
+  const {
+    sales,
+    loading: salesLoading,
+    error: salesError,
+    refresh,
+  } = useSales();
+  const [closures, setClosures] = useState<DailyClosure[]>([]);
+  const [closuresLoading, setClosuresLoading] = useState(true);
+  const [closuresError, setClosuresError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadClosures() {
+      try {
+        setClosuresLoading(true);
+        setClosuresError(null);
+        const result = await getClosures();
+        if (!cancelled) setClosures(result);
+      } catch (loadError) {
+        if (!cancelled) {
+          setClosuresError(
+            loadError instanceof Error
+              ? loadError.message
+              : "No se pudieron cargar los cierres diarios.",
+          );
+        }
+      } finally {
+        if (!cancelled) setClosuresLoading(false);
+      }
+    }
+
+    void loadClosures();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const pendingClosures = useMemo(
+    () =>
+      closures.filter((closure) => closure.status.toLowerCase() === "pending")
+        .length,
+    [closures],
+  );
 
   // ============================================================
   // PIPELINE
@@ -245,9 +290,9 @@ export function useAdminDashboard() {
   // ============================================================
 
   return {
-    loading,
+    loading: salesLoading || closuresLoading,
 
-    error,
+    error: salesError || closuresError,
 
     sales,
 
@@ -258,6 +303,8 @@ export function useAdminDashboard() {
     recentSales,
 
     activities,
+
+    pendingClosures,
 
     refresh,
   };

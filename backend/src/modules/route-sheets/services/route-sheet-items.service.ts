@@ -314,6 +314,10 @@ export class RouteSheetItemsService {
 
       amount: dto.collectedAmount,
 
+      method: dto.method,
+
+      applyTransferSurcharge: dto.applyTransferSurcharge,
+
       notes: dto.notes,
     });
   }
@@ -388,8 +392,10 @@ export class RouteSheetItemsService {
     // COBRADOR
     // ==========================================================
 
-    if (sale.assignedCollectorId && sale.assignedCollectorId !== staffId) {
-      throw new ForbiddenException("La venta pertenece a otro cobrador");
+    if (sale.assignedCollectorId !== staffId) {
+      throw new ForbiddenException(
+        "La venta no está asignada al cobrador de esta hoja de ruta",
+      );
     }
 
     // ==========================================================
@@ -450,6 +456,10 @@ export class RouteSheetItemsService {
 
         amount: dto.collectedAmount,
 
+        method: dto.method,
+
+        applyTransferSurcharge: dto.applyTransferSurcharge,
+
         notes: dto.notes ?? "Primera cuota cobrada durante la entrega",
       });
     }
@@ -459,6 +469,7 @@ export class RouteSheetItemsService {
     // ==========================================================
 
     await this.salesService.deliver(item.saleId, user, {
+      productDelivered: true,
       dniCopyReceived: dto.dniCopyReceived ?? false,
 
       contractReceived: dto.contractReceived ?? false,

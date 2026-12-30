@@ -103,10 +103,11 @@ POST /products
   "name": "Heladera No Frost",
   "brand": "Samsung",
   "model": "RT32K5730S8",
-  "category": "Electrodomésticos",
   "description": "Heladera No Frost",
   "price": 480000,
-  "costPrice": 340000
+  "costPrice": 340000,
+  "supplierId": "c2d7a1bb-47de-42ad-a0da-3f548be2c510",
+  "isReturned": false
 }
 ```
 
@@ -119,16 +120,17 @@ POST /products
 | name        | string | Sí          |
 | brand       | string | Sí          |
 | model       | string | Sí          |
-| category    | string | No          |
 | description | string | No          |
 | price       | number | Sí          |
 | costPrice   | number | No          |
+| supplierId  | UUID/null | No        |
+| isReturned  | boolean | No         |
 
 ---
 
 # Producto Devuelto
 
-El producto debe contar con una propiedad específica que permita identificarlo como producto devuelto.
+El producto cuenta con `isReturned` para identificarlo como producto devuelto.
 
 Esta propiedad:
 
@@ -139,7 +141,7 @@ Esta propiedad:
 * permitirá utilizarlo posteriormente dentro del plan comercial correspondiente;
 * deberá permitir diferenciarlo visualmente en el Frontend.
 
-La propiedad y su nombre definitivo todavía no existen en el código actual.
+La propiedad no cambia el estado operativo y no crea relaciones con promociones.
 
 ---
 
@@ -285,28 +287,47 @@ utilizando:
 }
 ```
 
-El cambio de precio actualmente no posee un historial específico de auditoría.
+Cada cambio efectivo registra precio anterior, precio nuevo, fecha, usuario,
+sociedad y si el cambio fue individual o masivo. La actualización del producto
+y el registro de auditoría ocurren dentro de una transacción.
 
-La auditoría de precios debe incorporarse como parte de la evolución del módulo.
+## Historial de Precios
+
+```http
+GET /products/:id/price-history
+```
+
+Devuelve los cambios del producto de la sociedad autenticada, ordenados desde
+el más reciente. La respuesta incluye `previousPrice`, `newPrice`,
+`changeType`, `changedBy` y `createdAt`.
 
 ---
 
 # Actualización Global de Precios
 
-Se requiere incorporar una operación que permita modificar los precios de múltiples productos mediante un aumento global.
+La operación permite aumentar los productos activos de la sociedad mediante:
 
-Esta funcionalidad no existe actualmente en el controller, service ni repository revisados.
+```http
+PATCH /products/prices/bulk-increase
+```
 
-El endpoint y DTO específicos deberán definirse durante su implementación.
+Requiere ADMIN o SUPER_ADMIN y recibe:
 
-La operación deberá contemplar:
+```json
+{
+  "percentage": 10,
+  "productIds": [],
+  "includeReturned": true
+}
+```
 
-* porcentaje o criterio de aumento definido por negocio;
-* actualización de los productos alcanzados;
-* conservación del precio anterior;
-* nuevo precio;
-* registro de fecha;
-* usuario que realizó la operación.
+`percentage` debe ser positivo y admite hasta cuatro decimales. Si `productIds`
+está vacío o se omite, alcanza a todos los productos activos; si se envían IDs,
+todos deben pertenecer a la sociedad y estar activos. `includeReturned` es
+opcional y por defecto es `true`. El backend redondea a dos decimales y rechaza
+el lote completo si algún nuevo precio supera el máximo de la columna.
+La respuesta indica `updatedCount`. Cambios de precio y sus registros de
+auditoría se guardan en una única transacción.
 
 ---
 
@@ -348,9 +369,24 @@ y responde:
 
 # Historial de Ventas del Producto
 
-El sistema debe conservar la relación histórica entre productos y ventas.
+El historial se obtiene mediante:
 
-Actualmente existe:
+```http
+GET /products/:id/sales-history?page=1&limit=20&from=2026-01-01&to=2026-01-31
+```
+
+La respuesta contiene `items`, `total`, `page` y `limit`. Cada fila informa:
+
+* `saleId` y `saleDate`
+* `clientName` y `sellerName`
+* `quantity`, `unitPrice` y `subtotal`
+
+El endpoint valida que el producto pertenezca a la sociedad activa y admite
+paginación de 1 a 100 registros por página. Las fechas `from` y `to` son
+opcionales e inclusivas; `to` en formato `YYYY-MM-DD` comprende todo ese día.
+La lectura está permitida para ADMIN, MANAGER, SUPER_ADMIN y SELLER.
+
+La consulta se basa en:
 
 ```text
 SALE_PRODUCTS
@@ -366,29 +402,32 @@ con:
 * `customDetails`
 * `createdAt`
 
-Esto permite conservar el producto utilizado en una venta y el precio aplicado en ese momento.
-
-No existe actualmente un endpoint específico para consultar el historial de ventas de un producto.
-
-La implementación de dicha consulta debe desarrollarse.
+Los registros se cuentan solo cuando la venta está en estado
+`pending_delivery`, `delivered` o `closed`. Se excluyen ventas pendientes de
+validación y rechazadas.
 
 ---
 
-# Índice de Ventas por Producto
+# Estadísticas de Producto
 
-Se requiere poder consultar posteriormente cuál es el producto más vendido.
+```http
+GET /products/:id/statistics?from=2026-01-01&to=2026-01-31
+```
 
-El cálculo deberá basarse en el historial de `SALE_PRODUCTS`, utilizando como mínimo la cantidad vendida.
+Retorna `productId`, `unitsSold`, `salesCount` y `totalSalesAmount`, calculados
+desde las líneas de ventas confirmadas y dentro de la sociedad del usuario.
 
-No existe actualmente un endpoint específico de estadísticas de productos.
+## Productos Más Vendidos
 
-La implementación deberá incorporar:
+```http
+GET /products/statistics/top-selling?from=2026-01-01&to=2026-01-31&limit=10&includeReturned=false
+```
 
-* endpoint;
-* agregación;
-* ordenamiento;
-* respuesta estadística;
-* filtros temporales, cuando sean definidos por negocio.
+`limit` admite entre 1 y 100 (predeterminado: 10). `includeReturned` es
+predeterminado `false`. El ranking se calcula en backend sobre
+`SALE_PRODUCTS`, ordena por unidades vendidas y usa el importe como criterio
+secundario. Este endpoint y las estadísticas por producto están disponibles
+para ADMIN, MANAGER, SUPER_ADMIN y SELLER; COLLECTOR no accede al módulo.
 
 ---
 
@@ -431,7 +470,7 @@ El módulo debe conservar información suficiente para auditar:
 * identificación como producto devuelto;
 * modificaciones realizadas mediante aumentos globales.
 
-Actualmente la auditoría específica de precios y aumentos globales todavía no está implementada.
+El historial de precio está disponible mediante `GET /products/:id/price-history`.
 
 ---
 
@@ -476,18 +515,7 @@ El módulo queda preparado para:
 
 # Estado
 
-Documento actualizado Sprint 05.
-
-Backend parcialmente desarrollado.
-
-Frontend de productos existente únicamente como placeholder.
-
-Integración Back ↔ Front pendiente para el desarrollo completo del módulo.
-
-Funcionalidades pendientes:
-
-* identificación de producto devuelto;
-* historial específico de precios;
-* aumento global de precios;
-* consulta de historial de ventas por producto;
-* índice/estadística de productos más vendidos.
+El backend y la vista de Productos incluyen identificación de producto
+devuelto, asociación de proveedor, auditoría y aumento global de precios,
+historial de ventas, estadísticas por producto y ranking de más vendidos. El
+módulo de stock no está expuesto por el backend.

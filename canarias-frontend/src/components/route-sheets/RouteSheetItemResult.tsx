@@ -6,6 +6,7 @@ import {
   RouteSheetItem,
   UpdateRouteSheetItemPayload,
 } from "@/types/rotue-sheets/routeSheets.types";
+import { PaymentMethod } from "@/types/payments/payment.types";
 
 import { updateRouteSheetItem } from "@/services/route-sheets/routeSheetsItems.service";
 
@@ -58,6 +59,10 @@ export function RouteSheetItemResult({
   const [loading, setLoading] = useState(false);
 
   const [collectedAmount, setCollectedAmount] = useState("");
+
+  const [method, setMethod] = useState<PaymentMethod>("cash");
+
+  const [applyTransferSurcharge, setApplyTransferSurcharge] = useState(true);
 
   const [notes, setNotes] = useState("");
 
@@ -115,6 +120,12 @@ export function RouteSheetItemResult({
 
   const numericCollectedAmount = Number(collectedAmount || 0);
 
+  const transferSurcharge =
+    method === "transfer" && applyTransferSurcharge
+      ? Math.round((numericCollectedAmount * 0.21 + Number.EPSILON) * 100) /
+        100
+      : 0;
+
   // La cuota 1 se cobra completa en la entrega: el monto queda fijo.
   const isFirstInstallmentDelivery = isDelivery && hasInstallment;
 
@@ -160,6 +171,10 @@ export function RouteSheetItemResult({
 
     setCollectedAmount(requiresPayment ? String(totalToCollect) : "");
 
+    setMethod("cash");
+
+    setApplyTransferSurcharge(true);
+
     setNotes("");
 
     setFailedVisitReason("");
@@ -187,6 +202,11 @@ export function RouteSheetItemResult({
         result: "completed",
 
         collectedAmount: requiresPayment ? numericCollectedAmount : undefined,
+
+        method: requiresPayment ? method : undefined,
+
+        applyTransferSurcharge:
+          requiresPayment && method === "transfer" && applyTransferSurcharge,
 
         notes: notes.trim() || undefined,
 
@@ -408,9 +428,57 @@ export function RouteSheetItemResult({
           )}
 
           {requiresPayment && (
+            <section className="space-y-4 rounded-2xl border border-white/10 bg-white/5 p-5">
+              <label className="block text-sm font-medium text-white/70">
+                Método de pago
+                <Select
+                  value={method}
+                  disabled={loading}
+                  onValueChange={(value) => {
+                    const selectedMethod = value as PaymentMethod;
+                    setMethod(selectedMethod);
+                    if (selectedMethod === "transfer") {
+                      setApplyTransferSurcharge(true);
+                    }
+                  }}
+                >
+                  <SelectTrigger className="mt-2 h-12 w-full rounded-2xl bg-[#0B1220]">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="cash">Efectivo</SelectItem>
+                    <SelectItem value="transfer">Transferencia</SelectItem>
+                    <SelectItem value="card">Tarjeta</SelectItem>
+                    <SelectItem value="check">Cheque</SelectItem>
+                    <SelectItem value="mixed">Medio mixto</SelectItem>
+                  </SelectContent>
+                </Select>
+              </label>
+
+              {method === "transfer" && (
+                <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-amber-400/20 bg-amber-400/5 p-4">
+                  <input
+                    type="checkbox"
+                    checked={applyTransferSurcharge}
+                    disabled={loading}
+                    onChange={(event) =>
+                      setApplyTransferSurcharge(event.target.checked)
+                    }
+                    className="mt-1 h-4 w-4 accent-[#F5A300]"
+                  />
+                  <span className="text-sm text-white/80">
+                    Aplicar recargo del 21% por transferencia. No se imputa a
+                    la cuota.
+                  </span>
+                </label>
+              )}
+            </section>
+          )}
+
+          {requiresPayment && (
             <div>
               <label className="mb-2 block text-sm font-medium text-white/70">
-                Monto recibido
+                Monto base que se imputa
               </label>
 
               <input
@@ -449,6 +517,15 @@ export function RouteSheetItemResult({
                     El monto supera el total pendiente.
                   </span>
                 )}
+              </div>
+              <div className="mt-3 flex flex-wrap justify-between gap-2 rounded-xl bg-white/5 p-3 text-sm">
+                <span className="text-white/60">
+                  Recargo transferencia: {formatCurrency(transferSurcharge)}
+                </span>
+                <span className="font-semibold text-white">
+                  Total recibido:{" "}
+                  {formatCurrency(numericCollectedAmount + transferSurcharge)}
+                </span>
               </div>
             </div>
           )}
