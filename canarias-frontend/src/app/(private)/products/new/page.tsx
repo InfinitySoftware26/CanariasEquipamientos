@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { ChangeEvent, ClipboardEvent, FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { SaveButton } from "@/components/button/SaveButton";
 import { FormField } from "@/components/ui/formField";
@@ -15,6 +15,21 @@ import {
 } from "@/components/ui/select";
 import { createProduct } from "@/services/product.service";
 import { CreateProductPayload, PRODUCT_CATEGORIES } from "@/types/products/product.types";
+import { formatMoneyInput, parseMoneyInput } from "@/utils/preload-sale/formatMoneyInput";
+
+function formatPriceInput(value: string) {
+  const [integer, decimals] = value.split(".");
+  const formattedInteger = formatMoneyInput(integer).replace(/^\$ /, "");
+  return `${integer.startsWith("-") ? "-" : ""}${formattedInteger}${decimals === undefined ? "" : `,${decimals}`}`;
+}
+
+function parsePriceInput(value: string) {
+  const ungrouped = value.replace(/\./g, "");
+  if (!/^-?\d*(,\d*)?$/.test(ungrouped)) return null;
+
+  const [integer, decimals] = ungrouped.split(",");
+  return `${integer.startsWith("-") ? "-" : ""}${parseMoneyInput(integer)}${decimals === undefined ? "" : `.${decimals}`}`;
+}
 
 export default function NewProductPage() {
   const router = useRouter();
@@ -28,6 +43,39 @@ export default function NewProductPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [createdId, setCreatedId] = useState<string | null>(null);
+
+  function handlePriceChange(event: ChangeEvent<HTMLInputElement>, setValue: (value: string) => void) {
+    let value = event.target.value;
+    const nativeEvent = event.nativeEvent;
+    const cursor = event.target.selectionStart;
+    if ("inputType" in nativeEvent && nativeEvent.inputType === "insertText" &&
+      "data" in nativeEvent && nativeEvent.data === "." && cursor !== null) {
+      value = `${value.slice(0, cursor - 1)},${value.slice(cursor)}`;
+    }
+    const parsed = parsePriceInput(value);
+    if (parsed !== null) setValue(parsed);
+  }
+
+  function handlePricePaste(event: ClipboardEvent<HTMLInputElement>, setValue: (value: string) => void) {
+    event.preventDefault();
+    let pasted = event.clipboardData.getData("text").trim();
+    const grouped = /^-?[1-9]\d{0,2}(?:\.\d{3})+(?:,\d*)?$/.test(pasted);
+    if (!grouped && !/^-?\d*(?:[,.]\d*)?$/.test(pasted)) {
+      setError("Ingresá un precio válido; usá coma para los decimales.");
+      return;
+    }
+    if (!grouped) pasted = pasted.replace(".", ",");
+
+    const input = event.currentTarget;
+    const start = input.selectionStart ?? 0;
+    const end = input.selectionEnd ?? start;
+    const parsed = parsePriceInput(input.value.slice(0, start) + pasted + input.value.slice(end));
+    if (parsed === null) {
+      setError("Ingresá un precio válido; usá coma para los decimales.");
+      return;
+    }
+    setValue(parsed);
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -109,10 +157,10 @@ export default function NewProductPage() {
           <textarea aria-label="Descripción" rows={4} value={description} onChange={(event) => setDescription(event.target.value)} className="w-full rounded-xl border border-white/10 bg-white/5 p-3 text-white" />
         </FormField>
         <FormField label="Precio de venta">
-          <Input aria-label="Precio de venta" type="number" step="any" min="0" required value={price} onChange={(event) => setPrice(event.target.value)} className={inputClass} />
+          <Input aria-label="Precio de venta" type="text" inputMode="decimal" placeholder="Ej.: 1.500,50" required value={formatPriceInput(price)} onChange={(event) => handlePriceChange(event, setPrice)} onPaste={(event) => handlePricePaste(event, setPrice)} className={inputClass} />
         </FormField>
         <FormField label="Costo de compra (opcional)">
-          <Input aria-label="Costo de compra" type="number" step="any" min="0" value={costPrice} onChange={(event) => setCostPrice(event.target.value)} className={inputClass} />
+          <Input aria-label="Costo de compra" type="text" inputMode="decimal" placeholder="Ej.: 1.500,50" value={formatPriceInput(costPrice)} onChange={(event) => handlePriceChange(event, setCostPrice)} onPaste={(event) => handlePricePaste(event, setCostPrice)} className={inputClass} />
         </FormField>
         {error && <p role="alert" className="rounded-xl bg-red-500/10 p-4 text-red-300">{error}</p>}
         <SaveButton type="submit" disabled={loading || !!createdId} className="w-full">
