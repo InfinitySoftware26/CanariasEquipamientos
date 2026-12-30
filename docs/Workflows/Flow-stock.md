@@ -2,82 +2,78 @@
 
 # Objetivo
 
-Documentar el flujo operativo completo de gestión stock e inventario.
+Documentar el flujo operativo de abastecimiento, compras e inventario físico de productos.
 
 El flujo contempla:
 
-* ingreso productos
-* movimientos stock
-* entregas
-* control inventario
-* alertas stock bajo
-* proveedores
-* compras operativas
+- Generación de necesidades de abastecimiento a partir de las ventas.
+- Organización de necesidades por parte de Administración.
+- Generación de pedidos de compra.
+- Recepción física de productos.
+- Registro de movimientos de stock.
+- Descuento de stock al completar una entrega.
+- Control y auditoría del inventario.
 
 ---
 
 # Roles Involucrados
 
-| Rol       | Participación           |
-| --------- | ----------------------- |
-| ADMIN     | Gestión inventario      |
-| MANAGER   | Supervisión financiera  |
-| COLLECTOR | Impacto entregas        |
-| SELLER    | Consulta disponibilidad |
+| Rol | Participación |
+|---|---|
+| ADMIN | Gestión de abastecimiento, compras e inventario. |
+| MANAGER | Supervisión de la operación. |
+| COLLECTOR | Participación en la entrega de productos. |
+| SELLER | Registro de ventas. |
 
 ---
 
 # Entidades Involucradas
 
-* product
-* stock
-* stock_movement
-* supplier
-* supplier_payment
-* delivery
-* purchase
-* society
-* stock_alert
+- product
+- stock
+- stock_movement
+- supply_requirement
+- purchase_order
+- purchase_order_item
+- supplier
+- sale
+- sale_product
+- plan
+- promotion
+- society
 
 ---
 
 # Objetivo Operativo
 
-Gestionar correctamente el inventario operativo y financiero de productos.
+Gestionar el abastecimiento generado por las ventas, permitiendo que Administración organice las compras y controle el inventario físico de productos.
+
+Se deben distinguir tres conceptos:
+
+- **Ventas pendientes de abastecimiento:** productos y cantidades que Canarias necesita comprar por las ventas realizadas.
+- **Pedidos de compra:** productos y cantidades que Administración decide adquirir.
+- **Inventario físico / Stock:** productos recibidos físicamente y todavía no entregados.
 
 ---
 
 # Consideración Operativa Canarias
 
-Las sociedades:
+Todas las sociedades operan bajo la modalidad:
 
-* Canarias 1
-* Canarias 2
-* Canarias Motos
-
-operan principalmente bajo modalidad:
-
-```text id="stk101"
+```text
 venta contra compra
 ```
 
-por lo tanto:
+Por lo tanto:
 
-* stock NO será obligatorio
-* productos podrán venderse sin existencia física inmediata
-* el abastecimiento podrá realizarse posteriormente
+- Las ventas pueden realizarse sin existencia física inmediata.
+- La falta de stock no bloquea la confirmación de una venta.
+- Las ventas aprobadas generan necesidades de abastecimiento.
+- Administración organiza las compras según las necesidades acumuladas.
+- El stock físico se controla independientemente por producto y sociedad.
+- El stock físico se actualiza al recibir productos y al completar entregas.
 
----
-
-# Consideración Especial
-
-La sociedad:
-
-```text id="stk102"
-Canarias S.R.L.
-```
-
-sí operará bajo control stock tradicional.
+No se utilizan modalidades diferentes de control de stock por sociedad.
 
 ---
 
@@ -93,132 +89,42 @@ ADMIN
 
 ---
 
-# Acción
+## Acción
 
 Administración registra:
 
-* nombre producto
-* categoría
-* proveedor
-* precio contado
-* financiación
-* control stock
-* stock mínimo
-* sociedad
+- Nombre del producto.
+- Categoría.
+- Marca y modelo.
+- Descripción.
+- Precio.
+- Costo.
+- Sociedad.
+- Estado del producto.
+
+Podrá asociar un proveedor al producto.
 
 ---
 
-# Resultado
+## Resultado
 
 Se genera:
 
-```text id="stk103"
+```text
 product
 ```
 
 ---
 
-# Estado Inicial Producto
+## Estado Inicial Producto
 
-```text id="stk104"
+```text
 ACTIVE
 ```
 
 ---
 
-# Paso 2 — Configuración Stock
-
-## Responsable
-
-ADMIN
-
----
-
-# Acción
-
-Definir si el producto:
-
-* requiere control stock
-* permite venta sin stock
-* utiliza stock mínimo
-
----
-
-# Resultado
-
-Configuraciones persistidas en:
-
-```text id="stk105"
-product
-```
-
----
-
-# Campo Importante
-
-```text id="stk106"
-hasStockControl
-```
-
----
-
-# Reglas Operativas
-
-| Valor | Comportamiento            |
-| ----- | ------------------------- |
-| true  | Control stock obligatorio |
-| false | Venta permitida sin stock |
-
----
-
-# Paso 3 — Ingreso Stock
-
-## Responsable
-
-ADMIN
-
----
-
-# Acción
-
-Registrar ingreso inventario:
-
-* producto
-* cantidad
-* proveedor
-* costo compra
-* observaciones
-
----
-
-# Resultado
-
-Se genera:
-
-```text id="stk107"
-stock_movement
-```
-
-tipo:
-
-```text id="stk108"
-IN
-```
-
----
-
-# Consecuencias Sistema
-
-El sistema:
-
-* incrementa stock
-* actualiza inventario
-* recalcula alertas
-* registra auditoría
-
----
-
-# Paso 4 — Venta Producto
+# Paso 2 — Registro de Venta
 
 ## Responsable
 
@@ -226,67 +132,35 @@ SELLER
 
 ---
 
-# Acción
+## Acción
 
-El vendedor registra venta producto.
+El vendedor registra una venta mediante un plan, promoción o producto individual, según corresponda.
+
+Cuando la venta se realiza mediante un plan o promoción, los productos y cantidades se obtienen de su composición.
 
 ---
 
-# Validación Operativa
+## Validación Operativa
 
-Si:
+La falta de stock físico no debe impedir confirmar una venta.
 
-```text id="stk109"
-hasStockControl = true
+---
+
+## Resultado
+
+La venta queda registrada y sigue el flujo operativo correspondiente.
+
+Cuando alcanza el estado:
+
+```text
+PENDING_DELIVERY
 ```
 
-el sistema validará disponibilidad.
+se habilita la generación de necesidades de abastecimiento.
 
 ---
 
-# Resultado Posible
-
-| Resultado         | Acción         |
-| ----------------- | -------------- |
-| Stock suficiente  | Permitir venta |
-| Sin stock         | Bloquear venta |
-| Sin control stock | Permitir venta |
-
----
-
-# Paso 5 — Preparación Entrega
-
-## Responsable
-
-ADMIN
-
----
-
-# Acción
-
-Administración organiza:
-
-* disponibilidad producto
-* compra proveedor
-* logística entrega
-
----
-
-# Consideración Operativa
-
-Las compras suelen realizarse:
-
-* jueves
-* viernes
-
-para entregas:
-
-* sábado
-* lunes
-
----
-
-# Paso 6 — Descuento Stock
+# Paso 3 — Generación de Necesidades de Abastecimiento
 
 ## Responsable
 
@@ -294,88 +168,276 @@ Sistema
 
 ---
 
-# Disparador
+## Disparador
 
-Entrega confirmada.
+La venta alcanza el estado:
 
----
-
-# Condición
-
-Si:
-
-```text id="stk110"
-hasStockControl = true
+```text
+PENDING_DELIVERY
 ```
 
 ---
 
-# Resultado
+## Acción
+
+El sistema identifica los productos que deben entregarse:
+
+- Si la venta corresponde a un plan o promoción, obtiene los productos y cantidades de su composición.
+- Si corresponde a un producto individual, utiliza el producto y la cantidad registrados en la operación.
+
+---
+
+## Resultado
+
+Se generan las necesidades de abastecimiento correspondientes.
+
+Se registra:
+
+```text
+supply_requirement
+```
+
+Cada necesidad conserva su relación con la venta que la originó.
+
+---
+
+## Validaciones
+
+- No generar necesidades duplicadas para una misma operación.
+- Conservar la sociedad correspondiente.
+- Registrar las cantidades necesarias por producto.
+- Actualizar o cancelar las necesidades pendientes si la venta se cancela o deja de estar aprobada antes de la entrega.
+
+---
+
+# Paso 4 — Organización de Necesidades
+
+## Responsable
+
+ADMIN
+
+---
+
+## Acción
+
+Administración consulta las ventas pendientes de abastecimiento.
+
+El sistema agrupa las necesidades por:
+
+- Sociedad.
+- Producto.
+- Cantidad requerida.
+
+La lista acumula las necesidades generadas por las ventas y permite organizar compras periódicas, por ejemplo, semanalmente.
+
+Administración puede decidir qué cantidad necesita comprar.
+
+La cantidad a comprar puede ser menor que la cantidad requerida si dispone de productos recuperados aptos para reventa u otras unidades disponibles.
+
+Cuando una necesidad se cubre parcialmente, solamente la cantidad cubierta deja de figurar como pendiente. La cantidad restante continúa pendiente de abastecimiento.
+
+---
+
+## Resultado
+
+Las cantidades seleccionadas quedan asignadas a un pedido de compra o cubiertas mediante unidades disponibles.
+
+Las cantidades asignadas dejan de figurar como pendientes, pero permanecen disponibles en el historial.
+
+Las cantidades que todavía no fueron cubiertas continúan pendientes.
+
+No se eliminan registros para reiniciar la lista.
+
+---
+
+# Paso 5 — Generación de Pedido de Compra
+
+## Responsable
+
+ADMIN
+
+---
+
+## Acción
+
+Administración prepara el pedido de compra a partir de las necesidades seleccionadas.
+
+Define:
+
+- Productos.
+- Cantidades a comprar.
+- Proveedor.
+- Sociedad.
+- Observaciones.
+
+Un mismo pedido de compra puede incluir varios productos, cada uno con su propia cantidad.
+
+---
+
+## Resultado
 
 Se genera:
 
-```text id="stk111"
+```text
+purchase_order
+```
+
+El pedido conserva la relación con las necesidades de abastecimiento que atiende.
+
+Cada producto y su cantidad quedan registrados como un detalle del pedido:
+
+```text
+purchase_order_item
+```
+
+---
+
+## Consideración Operativa
+
+La generación del pedido de compra no modifica el stock físico.
+
+El stock se incrementa únicamente cuando los productos son recibidos físicamente.
+
+---
+
+# Paso 6 — Recepción de Productos
+
+## Responsable
+
+ADMIN
+
+---
+
+## Acción
+
+Administración registra la recepción física de los productos comprados.
+
+Debe indicar:
+
+- Producto.
+- Cantidad recibida.
+- Sociedad.
+- Pedido de compra relacionado.
+- Observaciones, cuando corresponda.
+
+La cantidad registrada debe corresponder a las unidades efectivamente recibidas.
+
+Si los productos de un pedido llegan en distintas entregas, cada recepción debe registrarse por separado.
+
+---
+
+## Resultado
+
+Se genera un movimiento:
+
+```text
 stock_movement
 ```
 
-tipo:
+Tipo:
 
-```text id="stk112"
+```text
+IN
+```
+
+---
+
+## Consecuencias del Sistema
+
+El sistema:
+
+- Incrementa el stock físico por la cantidad efectivamente recibida.
+- Actualiza la cantidad disponible.
+- Registra la recepción.
+- Conserva la trazabilidad del movimiento.
+- Mantiene pendiente la cantidad del pedido que todavía no fue recibida.
+
+---
+
+# Paso 7 — Preparación de Entrega
+
+## Responsable
+
+ADMIN
+
+---
+
+## Acción
+
+Administración organiza la entrega de los productos vendidos.
+
+Verifica la disponibilidad física de todas las unidades necesarias y coordina la entrega.
+
+La entrega solamente podrá concretarse cuando se disponga de la totalidad de los productos correspondientes.
+
+---
+
+## Consideración Operativa
+
+Las compras suelen organizarse durante la semana para abastecer las entregas previstas, que habitualmente se concentran los sábados y lunes.
+
+La falta de disponibilidad física no modifica ni elimina la venta aprobada: la entrega queda pendiente hasta contar con los productos necesarios.
+
+---
+
+# Paso 8 — Entrega y Descuento de Stock
+
+## Responsable
+
+COLLECTOR / Sistema
+
+---
+
+## Disparador
+
+La entrega del producto queda confirmada como completada.
+
+---
+
+## Acción
+
+El sistema registra el egreso de las unidades entregadas.
+
+---
+
+## Resultado
+
+Se genera:
+
+```text
+stock_movement
+```
+
+Tipo:
+
+```text
 OUT
 ```
 
 ---
 
-# Consecuencias Sistema
+## Consecuencias del Sistema
 
 El sistema:
 
-* reduce stock
-* actualiza inventario
-* recalcula alertas
-* actualiza métricas
+- Reduce el stock físico.
+- Actualiza la cantidad disponible.
+- Registra la entrega como origen del movimiento.
+- Conserva la auditoría correspondiente.
 
 ---
 
-# Paso 7 — Alertas Stock Bajo
+## Reglas
 
-## Responsable
-
-Sistema
-
----
-
-# Disparador
-
-Stock actual menor a:
-
-```text id="stk113"
-minimumStock
-```
+- El descuento se realiza al completar la entrega, no al registrar la venta.
+- No se permiten entregas parciales.
+- El producto se entrega completo o no se entrega.
+- Una misma entrega no debe generar más de un descuento de stock.
+- El stock disponible nunca puede quedar en un valor negativo.
 
 ---
 
-# Resultado
-
-Se genera:
-
-```text id="stk114"
-stock_alert
-```
-
----
-
-# Consecuencias Operativas
-
-Administración podrá:
-
-* reponer stock
-* generar compra
-* priorizar abastecimiento
-
----
-
-# Paso 8 — Gestión Proveedores
+# Paso 9 — Productos Recuperados
 
 ## Responsable
 
@@ -383,103 +445,132 @@ ADMIN
 
 ---
 
-# Acción
+## Acción
 
-Administración podrá:
+Cuando Canarias recupera un producto, Administración evalúa su estado físico.
 
-* registrar proveedores
-* registrar pagos
-* consultar historial compras
-* consultar deuda proveedores
+Si considera que puede volver a comercializarse, registra manualmente su ingreso al inventario.
 
 ---
 
-# Resultado
+## Resultado
 
-Se generan:
+Se genera un movimiento:
 
-```text id="stk115"
-supplier
-supplier_payment
-```
-
----
-
-# Paso 9 — Ajustes Inventario
-
-## Responsable
-
-ADMIN
-
----
-
-# Acción
-
-Registrar:
-
-* pérdidas
-* roturas
-* diferencias
-* correcciones manuales
-
----
-
-# Resultado
-
-Se genera:
-
-```text id="stk116"
+```text
 stock_movement
 ```
 
-tipo:
+Tipo:
 
-```text id="stk117"
+```text
+IN
+```
+
+---
+
+## Consideraciones
+
+- La recuperación del producto no genera un ingreso automático al stock.
+- Administración decide si el producto está en condiciones de reventa.
+- El ingreso físico debe quedar registrado y auditado.
+- La cancelación de la deuda y el reingreso al inventario son operaciones independientes.
+
+---
+
+# Paso 10 — Ajustes de Inventario
+
+## Responsable
+
+ADMIN
+
+---
+
+## Acción
+
+Administración puede registrar ajustes por:
+
+- Pérdidas.
+- Roturas.
+- Diferencias físicas.
+- Correcciones de inventario.
+
+---
+
+## Resultado
+
+Se genera un movimiento:
+
+```text
+stock_movement
+```
+
+Tipo:
+
+```text
 ADJUSTMENT
 ```
 
 ---
 
-# Casos Especiales
+## Consideraciones
+
+Todo ajuste debe registrar el motivo, la cantidad y el usuario responsable.
 
 ---
 
-# Producto Sin Stock
+# Gestión de Proveedores
 
-Permitido para:
+## Responsable
 
-* Canarias 1
-* Canarias 2
-* Canarias Motos
+ADMIN
 
 ---
 
-# Producto Con Stock Obligatorio
+## Acción
 
-Aplicará principalmente para:
+Administración podrá:
 
-```text id="stk118"
-Canarias S.R.L.
-```
+- Registrar proveedores.
+- Asociar proveedores a productos.
+- Consultar información de proveedores.
+- Consultar pedidos de compra relacionados.
 
 ---
 
-# Reasignación Inventario
+## Consideración
+
+Las facturas y los pagos a proveedores pertenecen a los procesos administrativos y financieros correspondientes, y no forman parte del flujo de stock.
+
+Los pagos no deben modificar directamente el inventario.
+
+La recepción física de productos es la que genera el ingreso al inventario.
+
+---
+
+# Reasignación de Inventario
 
 Futuro:
 
-* múltiples depósitos
-* transferencias stock
-* stock entre sociedades
+- Múltiples depósitos.
+- Transferencias entre depósitos.
+- Transferencias de stock entre sociedades.
+
+Estas funcionalidades no forman parte del flujo inicial.
 
 ---
 
 # Validaciones Obligatorias
 
-* producto activo
-* proveedor válido
-* sociedad válida
-* stock suficiente si aplica
+- Producto activo para las operaciones comerciales correspondientes.
+- Sociedad válida.
+- Necesidades de abastecimiento relacionadas con ventas aprobadas.
+- No generar necesidades duplicadas.
+- No descontar stock antes de completar una entrega.
+- No incrementar stock antes de recibir físicamente los productos.
+- No permitir movimientos sin trazabilidad.
+- No permitir que el stock disponible quede negativo.
+- Los productos recuperados requieren autorización de Administración para ingresar al inventario.
 
 ---
 
@@ -487,49 +578,55 @@ Futuro:
 
 Registrar:
 
-* movimientos stock
-* usuario responsable
-* modificaciones
-* ajustes manuales
-* ingresos inventario
+- Movimientos de stock.
+- Usuario responsable.
+- Fecha y hora.
+- Producto.
+- Sociedad.
+- Cantidad.
+- Tipo de movimiento.
+- Referencia de origen.
+- Observaciones.
+- Modificaciones y ajustes realizados.
 
 ---
 
 # Métricas Operativas
 
-El sistema calculará:
+El sistema podrá consultar:
 
-* stock actual
-* productos críticos
-* productos más vendidos
-* rotación inventario
-* valorización stock
+- Stock físico actual por producto y sociedad.
+- Ventas pendientes de abastecimiento.
+- Cantidades asignadas a pedidos de compra.
+- Cantidades recibidas.
+- Productos pendientes de entrega.
+- Historial de movimientos de inventario.
 
 ---
 
 # Seguridad
 
-* JWT obligatorio
-* permisos administrativos
-* auditoría obligatoria
+- JWT obligatorio.
+- Permisos según rol.
+- Operaciones administrativas protegidas.
+- Auditoría obligatoria.
 
 ---
 
 # Escalabilidad Futura
 
-Preparado para:
+Preparado para evaluar:
 
-* depósitos múltiples
-* códigos barras
-* QR inventory
-* órdenes compra
-* inventario mobile
-* integración ecommerce
-* control seriales
-* importaciones Excel
+- Depósitos múltiples.
+- Códigos de barras.
+- QR inventory.
+- Inventario mobile.
+- Integración ecommerce.
+- Control por números de serie.
+- Importaciones Excel.
 
 ---
 
 # Estado Actual
 
-Workflow aprobado para Fase 1.
+Workflow actualizado para reflejar el modelo de compra post-venta y gestión de inventario físico de Canarias.

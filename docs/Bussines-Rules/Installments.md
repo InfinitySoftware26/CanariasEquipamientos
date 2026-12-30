@@ -188,6 +188,33 @@ La mora y el estado vencido (OVERDUE) solo se persisten con la fecha real del d�
 
 ---
 
+## BR-INSTALLMENT-014 — Reestructuración por incumplimiento
+
+Cuando un cliente acumule dos cuotas consecutivas impagas,
+el sistema deberá identificar la situación y habilitar
+la evaluación administrativa de la deuda.
+
+Las alternativas de resolución serán:
+
+- Gestionar el recupero físico del producto.
+- Autorizar una reestructuración del plan de cuotas.
+
+Ambas alternativas deberán quedar registradas y auditadas.
+
+La reestructuración no podrá eliminar pagos anteriores
+ni modificar el historial financiero de la venta.
+
+Las cuotas originales deberán conservar su trazabilidad.
+
+La generación de un nuevo cronograma deberá mantener
+la relación con la venta original y permitir consultar
+las condiciones anteriores y las nuevas condiciones.
+
+La reestructuración no deberá ejecutarse automáticamente
+por el simple hecho de detectar dos cuotas impagas.
+
+---
+
 # Auditoría
 
 El sistema deberá registrar:

@@ -78,26 +78,35 @@ Al registrar una venta:
 
 ## Financiación
 
-El sistema deberá:
+La venta deberá utilizar una de las siguientes modalidades:
 
-1. verificar si el producto posee financiación propia
-2. si no posee:
-   utilizar financiación global
+1. **Plan de financiación:** utiliza la cantidad de cuotas y la frecuencia definidas en el plan. La tasa puede ser propia del plan o provenir de una configuración asociada.
+2. **Promoción:** puede utilizar las condiciones de un plan asociado y aplicar un ajuste sobre su tasa, o definir sus propias condiciones cuando es independiente.
+3. **Financiación personalizada:** permite definir las condiciones de cuotas y frecuencia para la venta, utilizando una tasa ingresada manualmente o tomada de una configuración existente como referencia.
+
+Las modalidades son excluyentes entre sí.
+
+Cuando se utiliza financiación personalizada, la configuración seleccionada únicamente proporciona la tasa. La venta no queda vinculada a un plan ni a una promoción.
 
 ---
 
-## Productos con Financiación Personalizada
+## Aplicación de Financiación a Productos
 
-Un producto podrá:
+Los productos pueden estar asociados a configuraciones, planes o promociones mediante las relaciones correspondientes.
 
-* utilizar financiación global
-* utilizar financiación individual
+La aplicación puede ser global para la sociedad o limitarse a productos específicos.
 
-La relación:
+El producto no define una financiación personalizada propia.
+
+La financiación personalizada se establece al registrar la venta y no requiere una relación de financiación individual del producto.
+
+La relación anterior:
 
 ```text
 financing_configuration 1:N products
 ```
+
+queda obsoleta y no debe utilizarse como criterio del modelo actual.
 
 ---
 

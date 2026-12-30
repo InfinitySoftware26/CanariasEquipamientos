@@ -6,24 +6,26 @@ Documentar el flujo operativo completo del proceso de entrega de productos.
 
 El flujo contempla:
 
-* preparación entrega
-* asignación cobrador
+* preparación de la entrega
+* coordinación de fecha
+* generación de cuotas
+* asignación de cobrador
 * hoja de ruta
-* entrega producto
-* validación entrega
-* control operativo
-* actualización estados
+* entrega de productos
+* validación de entrega
+* descuento de stock
+* actualización de estados
 
 ---
 
 # Roles Involucrados
 
-| Rol       | Participación         |
-| --------- | --------------------- |
-| ADMIN     | Organiza entregas     |
-| COLLECTOR | Realiza entrega       |
-| SELLER    | Consulta estado venta |
-| MANAGER   | Supervisión           |
+| Rol | Participación |
+|---|---|
+| ADMIN | Organiza y coordina entregas |
+| COLLECTOR | Realiza la entrega |
+| SELLER | Consulta el estado de la venta |
+| MANAGER | Supervisión |
 
 ---
 
@@ -34,6 +36,7 @@ El flujo contempla:
 * delivery
 * route_sheet
 * route_item
+* installment
 * stock_movement
 * customer
 * society
@@ -42,7 +45,7 @@ El flujo contempla:
 
 # Objetivo Operativo
 
-Gestionar correctamente la entrega física de productos vendidos.
+Gestionar correctamente la entrega física de los productos vendidos, manteniendo la relación entre la venta, las cuotas generadas y los movimientos de inventario.
 
 ---
 
@@ -50,41 +53,7 @@ Gestionar correctamente la entrega física de productos vendidos.
 
 ---
 
-# Paso 1 — Venta Aprobada
-
-## Responsable
-
-ADMIN
-
----
-
-# Disparador
-
-La venta fue validada y aprobada.
-
----
-
-# Resultado
-
-La venta pasa a:
-
-```text id="jlwm103"
-APPROVED
-```
-
----
-
-# Consecuencias Operativas
-
-El sistema:
-
-* habilita entrega
-* genera cuotas
-* habilita hoja ruta
-
----
-
-# Paso 2 — Generación Entrega
+# Paso 1 — Venta Pendiente de Entrega
 
 ## Responsable
 
@@ -92,31 +61,64 @@ Sistema
 
 ---
 
-# Resultado
+## Disparador
 
-Se genera:
+La venta supera la validación administrativa y la visita ambiental.
 
-```text id="jlwm104"
-delivery
+---
+
+## Resultado
+
+La venta pasa a:
+
+```text
+PENDING_DELIVERY
 ```
 
 ---
 
-# Estado Inicial Entrega
+## Consecuencias Operativas
 
-```text id="jlwm105"
-PENDING
-```
+El sistema:
+
+* habilita la coordinación de la entrega;
+* mantiene la venta pendiente hasta que Administración coordine la fecha;
+* conserva la información comercial y financiera de la operación.
+
+La aprobación de la visita ambiental no constituye por sí misma el momento habitual de generación de cuotas.
 
 ---
 
-# Información Asociada
+# Paso 2 — Coordinación de Entrega y Generación de Cuotas
 
-* cliente
-* producto
-* dirección
-* sociedad
-* observaciones
+## Responsable
+
+ADMIN
+
+---
+
+## Acción
+
+Administración coordina la entrega e indica la fecha prevista.
+
+---
+
+## Disparador
+
+Se registra la fecha de entrega de la venta.
+
+---
+
+## Consecuencias del Sistema
+
+El sistema:
+
+* registra la fecha coordinada;
+* genera las cuotas correspondientes a la venta;
+* establece sus fechas de vencimiento según la configuración de financiación y cobranza;
+* conserva la relación de las cuotas con la venta.
+
+La generación de cuotas se realiza al coordinar la entrega, no al aprobar la visita ambiental.
 
 ---
 
@@ -128,29 +130,26 @@ ADMIN
 
 ---
 
-# Acción
+## Acción
 
 Administración organiza:
 
-* fecha entrega
-* cobrador asignado
-* disponibilidad producto
-* logística operativa
+* fecha de entrega;
+* cobrador asignado;
+* disponibilidad física de los productos;
+* logística operativa.
 
 ---
 
-# Regla Operativa
+## Regla Operativa
 
-Las entregas podrán asignarse a:
+Todas las sociedades trabajan bajo la modalidad de compra post-venta.
 
-* cualquier cobrador
-* cualquier sociedad operativa
-
-según necesidad logística.
+La venta puede estar aprobada aunque todavía no se disponga físicamente de los productos. Sin embargo, la entrega deberá permanecer pendiente hasta contar con las unidades necesarias.
 
 ---
 
-# Paso 4 — Asignación Hoja Ruta
+# Paso 4 — Asignación a Hoja de Ruta
 
 ## Responsable
 
@@ -158,33 +157,35 @@ ADMIN
 
 ---
 
-# Acción
+## Acción
 
-Administración agrega entrega a:
+Administración agrega la entrega a:
 
-```text id="jlwm106"
+```text
 route_sheet
 ```
 
 ---
 
-# Resultado
+## Resultado
 
 Se genera:
 
-```text id="jlwm107"
+```text
 route_item
 ```
 
-tipo:
+Tipo:
 
-```text id="jlwm108"
+```text
 DELIVERY
 ```
 
+La entrega queda asociada a la hoja de ruta correspondiente.
+
 ---
 
-# Paso 5 — Inicio Recorrido
+# Paso 5 — Inicio del Recorrido
 
 ## Responsable
 
@@ -192,23 +193,23 @@ COLLECTOR
 
 ---
 
-# Acción
+## Acción
 
-El cobrador inicia jornada.
+El cobrador inicia la jornada asignada.
 
 ---
 
-# Resultado
+## Resultado
 
-La hoja pasa a:
+La hoja de ruta pasa a:
 
-```text id="jlwm109"
+```text
 IN_PROGRESS
 ```
 
 ---
 
-# Paso 6 — Entrega Producto
+# Paso 6 — Entrega de Producto
 
 ## Responsable
 
@@ -216,47 +217,49 @@ COLLECTOR
 
 ---
 
-# Acción
+## Acción
 
 El cobrador:
 
-* entrega producto
-* confirma recepción
-* registra observaciones
+* entrega el producto;
+* confirma la recepción;
+* registra las observaciones correspondientes;
+* completa las validaciones operativas de la entrega.
 
 ---
 
-# Resultado
+## Resultado
 
 La entrega pasa a:
 
-```text id="jlwm110"
+```text
 DELIVERED
 ```
 
 ---
 
-# Consecuencias Operativas
+## Consecuencias Operativas
 
 La venta pasa a:
 
-```text id="jlwm111"
+```text
 DELIVERED
 ```
 
 ---
 
-# Consecuencias Sistema
+## Consecuencias del Sistema
 
 El sistema:
 
-* habilita cobranza activa
-* registra historial entrega
-* impacta métricas operativas
+* registra el historial de entrega;
+* habilita la cobranza activa;
+* actualiza las métricas operativas;
+* registra la documentación recibida, cuando corresponda.
 
 ---
 
-# Paso 7 — Impacto Stock
+# Paso 7 — Impacto en Stock
 
 ## Responsable
 
@@ -264,46 +267,51 @@ Sistema
 
 ---
 
-# Regla Operativa
+## Disparador
 
-Si el producto posee:
-
-```text id="jlwm112"
-hasStockControl = true
-```
-
-el sistema deberá:
-
-* descontar stock
-* generar stock movement
+La entrega del producto queda confirmada como completada.
 
 ---
 
-# Resultado
+## Acción
+
+El sistema registra el egreso de las unidades entregadas.
+
+---
+
+## Resultado
 
 Se genera:
 
-```text id="jlwm113"
+```text
 stock_movement
 ```
 
-tipo:
+Tipo:
 
-```text id="jlwm114"
+```text
 OUT
 ```
 
 ---
 
-# Regla Especial Canarias
+## Consecuencias del Sistema
 
-Las sociedades:
+El sistema:
 
-* Canarias 1
-* Canarias 2
-* Canarias Motos
+* descuenta las unidades entregadas del stock físico;
+* actualiza la cantidad disponible;
+* relaciona el movimiento con la entrega que lo originó;
+* conserva la trazabilidad del movimiento.
 
-podrán operar sin stock obligatorio.
+---
+
+## Reglas
+
+* El descuento se realiza al completar la entrega, no al registrar la venta.
+* No se permiten entregas parciales.
+* Una misma entrega no debe generar más de un descuento de stock.
+* No se debe permitir que el stock disponible quede negativo.
 
 ---
 
@@ -315,17 +323,17 @@ COLLECTOR
 
 ---
 
-# Acción
+## Acción
 
-El cobrador finaliza recorrido.
+El cobrador finaliza el recorrido.
 
 ---
 
-# Resultado
+## Resultado
 
-La hoja pasa a:
+La hoja de ruta pasa a:
 
-```text id="jlwm115"
+```text
 COMPLETED
 ```
 
@@ -339,17 +347,18 @@ COMPLETED
 
 El cobrador podrá registrar:
 
-```text id="jlwm116"
+```text
 FAILED_DELIVERY
 ```
 
 ---
 
-# Consecuencias
+## Consecuencias
 
-* reprogramar entrega
-* mantener venta activa
-* generar observación operativa
+* La entrega queda pendiente de reprogramación.
+* La venta permanece activa.
+* Se registra la observación operativa.
+* No se descuenta stock por una entrega no completada.
 
 ---
 
@@ -357,28 +366,37 @@ FAILED_DELIVERY
 
 Administración podrá:
 
-* reprogramar entrega
-* cambiar fecha
-* cambiar producto futuro
+* mantener la entrega pendiente;
+* reprogramar la fecha;
+* organizar el abastecimiento necesario.
+
+La falta de disponibilidad física no elimina ni cancela la venta aprobada.
 
 ---
 
-# Reasignación Cobrador
+# Reasignación de Cobrador
 
 La entrega podrá:
 
-* cambiar cobrador
-* cambiar hoja ruta
-* cambiar sociedad operativa
+* cambiar de cobrador;
+* cambiar de hoja de ruta;
+* reorganizarse según las necesidades operativas.
+
+Los cambios deberán conservar la trazabilidad correspondiente.
 
 ---
 
 # Validaciones Obligatorias
 
-* venta aprobada
-* cliente válido
-* hoja activa
-* cobrador autorizado
+* venta en estado habilitado para entrega;
+* cliente válido;
+* fecha de entrega coordinada;
+* productos físicamente disponibles;
+* hoja de ruta activa;
+* cobrador autorizado;
+* cuotas generadas al coordinar la entrega;
+* no generar descuentos de stock duplicados;
+* no permitir stock negativo.
 
 ---
 
@@ -386,11 +404,13 @@ La entrega podrá:
 
 Registrar:
 
-* cobrador entrega
-* fecha entrega
-* observaciones
-* reprogramaciones
-* cambios operativos
+* cobrador responsable;
+* fecha coordinada;
+* fecha efectiva de entrega;
+* observaciones;
+* reprogramaciones;
+* cambios operativos;
+* movimientos de stock asociados.
 
 ---
 
@@ -398,18 +418,19 @@ Registrar:
 
 El sistema calculará:
 
-* entregas realizadas
-* entregas pendientes
-* entregas fallidas
-* efectividad operativa
+* entregas realizadas;
+* entregas pendientes;
+* entregas fallidas;
+* efectividad operativa.
 
 ---
 
 # Seguridad
 
-* JWT obligatorio
-* permisos por rol
-* filtrado sociedad
+* JWT obligatorio.
+* Permisos por rol.
+* Filtrado por sociedad.
+* Auditoría de operaciones.
 
 ---
 
@@ -417,15 +438,15 @@ El sistema calculará:
 
 Preparado para:
 
-* firma digital cliente
-* fotografía entrega
-* tracking GPS
-* geolocalización
-* app mobile
-* entregas offline
+* firma digital del cliente;
+* fotografía de entrega;
+* tracking GPS;
+* geolocalización;
+* aplicación mobile;
+* entregas offline.
 
 ---
 
 # Estado Actual
 
-Workflow aprobado para Fase 1.
+Workflow actualizado para reflejar la coordinación administrativa de entregas, la generación de cuotas y el impacto del inventario físico.

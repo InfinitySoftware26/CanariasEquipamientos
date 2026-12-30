@@ -154,24 +154,18 @@ Restricciones:
 - no puede cerrar ventas.
 
 ---
-
 ## ADMIN
 
 Puede:
 
-- operar dentro de sociedades habilitadas;
-- validar operaciones;
-- coordinar entregas;
-- cerrar operaciones.
+- Registrar ventas.
+- Validar operaciones.
+- Coordinar entregas.
+- Cerrar operaciones.
+- Administrar las operaciones correspondientes a su sociedad.
 
-Restricciones actuales:
-
-- no puede registrar ventas.
-
-Observación:
-
-Existe una definición funcional aprobada para habilitar registro de ventas en futuras iteraciones.
-
+Las ventas registradas por ADMIN siguen el mismo flujo
+operativo que las registradas por SELLER.
 ---
 
 # Restricciones Técnicas

@@ -14,13 +14,13 @@ Una venta representa una solicitud comercial realizada por un vendedor o un admi
 
 La operación contempla:
 
-- selección de plan/promocion/producto
-- validación administrativa
-- visita ambiental
-- coordinación de entrega
-- generación automática del plan de cuotas
-- entrega del producto y cobro inicial
-- cierre administrativo
+- Selección de un plan, una promoción o financiación personalizada.
+- Validación administrativa.
+- Visita ambiental.
+- Coordinación de entrega.
+- Generación automática del plan de cuotas.
+- Entrega del producto y cobro inicial.
+- Cierre administrativo.
 
 ---
 
@@ -45,7 +45,13 @@ Toda venta debe estar asociada a un cliente existente.
 
 ## BR-SALES-002
 
-Toda venta debe registrar al menos un plan, promocion o producto solicitado.
+Toda venta debe definir una modalidad de financiación, que podrá ser:
+
+- Plan de financiación.
+- Promoción.
+- Financiación personalizada.
+
+La venta no debe combinar simultáneamente modalidades incompatibles.
 
 ---
 
@@ -75,7 +81,7 @@ Las ventas creadas por un ADMIN seguirán el mismo flujo operativo que una venta
 
 Toda venta nueva inicia en estado:
 
-PENDING_ADMIN_VALIDATION
+`PENDING_ADMIN_VALIDATION`
 
 ---
 
@@ -133,36 +139,33 @@ La entrega deberá ser registrada por el cobrador asignado.
 
 Durante la entrega deberá:
 
-- entregar el producto;
-- obtener la firma del contrato;
-- recibir la documentación requerida;
-- cobrar la primera cuota;
-- registrar el resultado de la entrega.
+- Entregar el producto.
+- Obtener la firma del contrato.
+- Recibir la documentación disponible.
+- Cobrar la primera cuota.
+- Registrar el resultado de la entrega.
 
-El checklist de documentación se completa en la entrega, desde la hoja de ruta, y se registra en la validación de paso `DELIVERY`:
+La documentación solicitada durante la entrega comprende:
 
-- fotocopia del DNI;
-- contrato firmado;
-- comprobante de servicio del domicilio.
+- Fotocopia del DNI.
+- Contrato firmado.
+- Comprobante de servicio del domicilio.
 
-Los tres campos son opcionales: lo que no se tilda queda registrado como no recibido. Ya no se exige el checklist al aprobar la visita ambiental, y se eliminó el registro "entrega de documentación al cobrador" (`PATCH /sales/:id/collector-documents`) por redundante.
+Los documentos se registran individualmente. Cada uno es opcional y el sistema debe conservar cuáles fueron recibidos y cuáles no.
 
-En la hoja de ruta, cuando corresponde cobrar la primera cuota en la entrega, debe registrarse su cobro completo. Las cuotas posteriores admiten pagos parciales.
+El checklist de documentación se completa durante la entrega, desde la hoja de ruta. No se exige durante la aprobación de la visita ambiental.
 
-Limitación pendiente: el endpoint directo `PATCH /sales/:id/deliver` no aplica todas las validaciones del flujo de entrega desde la hoja de ruta.
+Cuando corresponda cobrar la primera cuota durante la entrega, debe registrarse su cobro completo. Las cuotas posteriores admiten pagos parciales.
 
 ---
 
 ## BR-SALES-015
 
-Una vez coordinada la entrega, Administración podrá recoordinarla (cambiar la fecha) mientras la venta continúe pendiente de entrega.
+Una vez coordinada la entrega, Administración podrá recoordinarla mientras la venta continúe pendiente de entrega.
 
-- Se reutiliza la misma operación de coordinación (`PATCH /sales/:id/schedule-delivery`); no existe una operación separada.
-- En la pantalla de la venta, el botón "Guardar coordinación" pasa a "Recoordinar entrega" una vez guardada la fecha.
-- Al guardar se muestra una única alerta "Entrega coordinada" que confirma la fecha y permite cambiarla. Volver a guardar la misma fecha no genera error ni duplica la entrega.
-- La fecha solo se modifica en el paso de coordinación; el paso de cierre administrativo ya no tiene botón "Actualizar fecha".
-- Al regenerar la hoja de la nueva fecha coordinada, el ítem de entrega pendiente de la fecha anterior se elimina y se genera uno nuevo. Si la fecha no cambió, no se duplica en el flujo secuencial.
-- La hoja de la fecha anterior puede quedar sin ítems.
+La reprogramación reemplaza la fecha de entrega anteriormente coordinada.
+
+La hoja de ruta debe reflejar la nueva fecha, evitando que una misma venta tenga entregas pendientes duplicadas por reprogramaciones anteriores.
 
 ---
 
@@ -170,18 +173,22 @@ Una vez coordinada la entrega, Administración podrá recoordinarla (cambiar la 
 
 ## BR-SALES-016
 
-La documentación pendiente (DNI o comprobantes de servicio) podrá completarse posteriormente cuando la operación así lo permita.
+La documentación solicitada durante la entrega puede completarse posteriormente cuando la operación lo permita.
+
+La falta de recepción de uno o varios documentos no impide por sí sola el cierre de la venta.
 
 ---
 
 ## BR-SALES-017
 
-La venta únicamente podrá pasar al estado CLOSED cuando:
+La venta podrá pasar al estado `CLOSED` cuando:
 
-- el producto haya sido entregado;
-- el contrato haya sido firmado;
-- el primer pago haya sido registrado;
-- la administración confirme la recepción de la documentación y el cierre de la operación.
+- El producto haya sido entregado.
+- El contrato haya sido firmado.
+- El primer pago haya sido registrado.
+- Administración haya revisado la operación y confirmado su cierre.
+
+La recepción de la fotocopia del DNI y del comprobante de servicio no es un requisito obligatorio para cerrar la venta.
 
 ---
 
@@ -193,7 +200,7 @@ El cierre definitivo de una venta será responsabilidad exclusiva del área Admi
 
 ## BR-SALES-019
 
-La comisión del vendedor será acreditada únicamente cuando la venta alcance el estado CLOSED.
+La comisión del vendedor será acreditada únicamente cuando la venta alcance el estado `CLOSED`.
 
 ---
 
@@ -205,42 +212,43 @@ El cliente creado quedará asociado a la venta.
 
 ---
 
-## BR-SALES-022
-
-El detalle de la venta identifica la venta con su código visible (`VTA-XXXXXXXX`, el mismo de la lista de ventas) en lugar del ID interno.
-
-- Muestra el nombre del plan o promoción aplicada (dentro de Financiación) y la zona del cliente (dentro de Cliente).
-- En "Estado operativo", el bloque de cobro inicial se rotula "Entrega + Primera Cuota".
----
-
 # Condiciones efectivas
 
 Las condiciones finales de la venta deben determinar:
 
-porcentaje de ganancia;
-cantidad de cuotas;
-frecuencia de pago;
-financiación utilizada;
-plan utilizado, cuando corresponda;
-promoción utilizada, cuando corresponda.
+- Porcentaje de ganancia.
+- Cantidad de cuotas.
+- Frecuencia de pago.
+- Modalidad de financiación utilizada.
+- Plan utilizado, cuando corresponda.
+- Promoción utilizada, cuando corresponda.
+- Tasa de financiación aplicada.
 
-Cuando una promoción está basada en un plan, se usan la cantidad y frecuencia del plan y se aplica el ajuste de la promoción a su tasa. La tasa directa del plan tiene prioridad sobre la tasa de su configuración. Para una promoción independiente se utilizan sus propias condiciones cuando están definidas. La tasa resultante tiene un mínimo de -0.99.
+Cuando una promoción está basada en un plan, se usan la cantidad y frecuencia del plan y se aplica el ajuste de la promoción a su tasa. La tasa directa del plan tiene prioridad sobre la tasa de su configuración.
 
-Cuando la venta no usa plan ni promoción, el vendedor puede indicar una tasa de financiación personalizada no negativa (`financingRate`; 0.12 = 12%, 5 = 500%). Si elige una configuración de financiación existente, el sistema toma la tasa de esa configuración. Las tasas e importes siguen sujetos a la precisión de las columnas de base de datos.
+Para una promoción independiente se utilizan sus propias condiciones cuando están definidas.
+
+En una financiación personalizada, la venta puede utilizar una tasa ingresada manualmente o tomar la tasa de una configuración de financiación existente. En este último caso, la configuración funciona únicamente como referencia de la tasa: no implica seleccionar un plan ni una promoción.
+
+La tasa resultante tiene un mínimo de -0.99.
+
+Las tasas e importes siguen sujetos a la precisión de las columnas de base de datos.
 
 ---
 
 # Financiación de la venta
 
-Una venta financiada debe utilizar una de las alternativas de financiación disponibles:
+Una venta financiada debe utilizar una de las siguientes alternativas:
 
-Plan de financiación.
-
-Promoción.
+- **Plan de financiación:** utiliza las condiciones del plan y su tasa propia o la de su configuración asociada.
+- **Promoción:** utiliza las condiciones de la promoción o las del plan asociado, aplicando el ajuste correspondiente a la tasa.
+- **Financiación personalizada:** permite definir las condiciones de cuotas y frecuencia de la venta, junto con una tasa ingresada manualmente o tomada de una configuración de financiación existente.
 
 La venta no debe seleccionar simultáneamente un plan y una promoción.
 
-Si se recibe una promoción asociada a un plan, el backend resuelve las condiciones desde el plan asociado a esa promoción.
+La financiación personalizada no debe combinarse con la selección de un plan o una promoción.
+
+Si se recibe una promoción asociada a un plan, las condiciones de financiación se resuelven a partir del plan asociado a esa promoción.
 
 ---
 
@@ -250,14 +258,14 @@ El retiro del producto puede producirse como consecuencia de incumplimiento de p
 
 La condición definida por la empresa es:
 
-Dos cuotas consecutivas impagas.
+**Dos cuotas consecutivas impagas.**
 
 Cuando se cumple esta condición:
 
-El sistema debe identificar el incumplimiento.
-Debe generar una notificación interna dirigida a Administración.
-Administración puede gestionar el retiro del producto.
-Una vez registrado el retiro, debe actualizarse la información correspondiente a la deuda y a la plata en calle según las reglas de Caja.
+- El sistema debe identificar el incumplimiento.
+- Debe generar una notificación interna dirigida a Administración.
+- Administración puede gestionar el retiro del producto.
+- Una vez registrado el retiro, deben actualizarse los registros correspondientes a la operación y a la deuda, respetando las reglas financieras y de Caja.
 
 El retiro no debe borrar el historial de la venta ni los pagos realizados previamente.
 
@@ -267,12 +275,12 @@ El retiro no debe borrar el historial de la venta ni los pagos realizados previa
 
 El sistema deberá registrar:
 
-- vendedor creador;
-- administrador interviniente;
-- cobrador asignado;
-- fecha de coordinación de entrega;
-- fecha de entrega;
-- observaciones.
+- Vendedor creador.
+- Administrador interviniente.
+- Cobrador asignado.
+- Fecha de coordinación de entrega.
+- Fecha de entrega.
+- Observaciones.
 
 ---
 

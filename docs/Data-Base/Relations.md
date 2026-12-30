@@ -269,34 +269,40 @@ Incluye:
 
 # FINANCING_CONFIGURATIONS
 
-| Relación     | Tipo |
-| ------------- | ---- |
-| SOCIETY       | N:1  |
-| PRODUCTS      | N:N  |
-| FINANCING_PLANS | 1:N |
+| Relación       | Tipo |
+| -------------- | ---- |
+| SOCIETY        | N:1  |
+| PRODUCTS       | N:N  |
+| FINANCING_PLANS | 1:N (opcional del lado del plan) |
 
 ---
 
 # FINANCING_PLANS
 
 | Relación                | Tipo |
-| -------------------------- | ---- |
-| SOCIETY                    | N:1  |
-| FINANCING_CONFIGURATIONS   | N:1  |
-| PRODUCTS                   | N:N  |
-| PROMOTIONS                 | 1:N  |
-| SALES                      | 1:N  |
+| ----------------------- | ---- |
+| SOCIETY                 | N:1  |
+| FINANCING_CONFIGURATIONS | N:1 (opcional) |
+| PRODUCTS                | N:N  |
+| PROMOTIONS              | 1:N  |
+| SALES                   | 1:N (opcional del lado de la venta) |
+
+Un plan puede utilizar una configuración de financiación o definir su propia tasa mediante `financing_rate`.
+
+La relación con `FINANCING_CONFIGURATIONS` es opcional. Un plan puede existir sin configuración asociada cuando tiene una tasa propia.
 
 ---
 
 # PROMOTIONS
 
 | Relación        | Tipo |
-| ------------------ | ---- |
-| SOCIETY            | N:1  |
-| FINANCING_PLANS    | N:1 (opcional) |
-| PRODUCTS           | N:N  |
-| SALES              | 1:N  |
+| --------------- | ---- |
+| SOCIETY         | N:1  |
+| FINANCING_PLANS | N:1 (opcional) |
+| PRODUCTS        | N:N  |
+| SALES           | 1:N (opcional del lado de la venta) |
+
+Una promoción puede estar vinculada a un plan de financiación o funcionar de manera independiente.
 
 ---
 
@@ -307,12 +313,12 @@ Incluye:
 # PRODUCTS
 
 | Relación                 | Tipo |
-| --------------------------- | ---- |
-| SUPPLIERS                   | N:1  |
-| SALE_PRODUCTS                | 1:N  |
-| FINANCING_CONFIGURATIONS     | N:N  |
-| FINANCING_PLANS              | N:N  |
-| PROMOTIONS                   | N:N  |
+| ------------------------ | ---- |
+| SUPPLIERS                | N:1  |
+| SALE_PRODUCTS            | 1:N  |
+| FINANCING_CONFIGURATIONS | N:N  |
+| FINANCING_PLANS          | N:N  |
+| PROMOTIONS               | N:N  |
 
 ---
 
