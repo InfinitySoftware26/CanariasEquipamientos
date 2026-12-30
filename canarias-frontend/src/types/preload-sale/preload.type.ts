@@ -12,7 +12,7 @@ export type Product = {
   name: string;
   brand?: string;
   model?: string;
-  price: number;
+  price: number | string;
 };
 
 export type StepSaleProps = {

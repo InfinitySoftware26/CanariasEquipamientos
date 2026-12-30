@@ -11,6 +11,7 @@ export const navigationByRole = {
     { label: "Cierres", href: "/closures" },
     { label: "Liquidaciones", href: "/settlements" },
     { label: "Financiación", href: "/financing" },
+    { label: "Productos", href: "/products" },
     { label: "Reportes", href: "/reports" },
     { label: "Zonas", href: "/zones" },
     { label: "Sociedades", href: "/select-society" },
@@ -29,6 +30,7 @@ export const navigationByRole = {
     { label: "Cierres", href: "/closures" },
     { label: "Liquidaciones", href: "/settlements" },
     { label: "Financiación", href: "/financing" },
+    { label: "Productos", href: "/products" },
     { label: "Reportes", href: "/reports" },
     { label: "Zonas", href: "/zones" },
     { label: "Balances", href: "/balances" },
@@ -59,6 +61,7 @@ export const navigationByRole = {
     { label: "Cierres", href: "/closures" },
     { label: "Liquidaciones", href: "/settlements" },
     { label: "Financiación", href: "/financing" },
+    { label: "Productos", href: "/products" },
     { label: "Reportes", href: "/reports" },
     {
       label: "Hojas de Ruta",
