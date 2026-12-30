@@ -31,16 +31,17 @@ export class ProductsController {
   constructor(private readonly productsService: ProductsService) {}
 
   @Get()
+  @Roles(StaffRole.ADMIN, StaffRole.MANAGER, StaffRole.SUPER_ADMIN, StaffRole.SELLER)
   @ApiOperation({ summary: "Listar productos activos de la sociedad" })
   findAll(@CurrentUser() user: JwtPayload) {
-    console.log("USER RAW:", user);
     return this.productsService.findAll(user.societyId);
   }
 
   @Get(":id")
+  @Roles(StaffRole.ADMIN, StaffRole.MANAGER, StaffRole.SUPER_ADMIN)
   @ApiOperation({ summary: "Obtener producto por ID" })
-  findOne(@Param("id", ParseUUIDPipe) id: string) {
-    return this.productsService.findById(id);
+  findOne(@Param("id", ParseUUIDPipe) id: string, @CurrentUser() user: JwtPayload) {
+    return this.productsService.findById(id, user.societyId);
   }
 
   @Post()
@@ -56,15 +57,16 @@ export class ProductsController {
   update(
     @Param("id", ParseUUIDPipe) id: string,
     @Body() dto: UpdateProductDto,
+    @CurrentUser() user: JwtPayload,
   ) {
-    return this.productsService.update(id, dto);
+    return this.productsService.update(id, dto, user.societyId);
   }
 
   @Delete(":id")
   @Roles(StaffRole.ADMIN, StaffRole.MANAGER, StaffRole.SUPER_ADMIN)
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: "Desactivar producto (soft delete)" })
-  deactivate(@Param("id", ParseUUIDPipe) id: string) {
-    return this.productsService.deactivate(id);
+  deactivate(@Param("id", ParseUUIDPipe) id: string, @CurrentUser() user: JwtPayload) {
+    return this.productsService.deactivate(id, user.societyId);
   }
 }

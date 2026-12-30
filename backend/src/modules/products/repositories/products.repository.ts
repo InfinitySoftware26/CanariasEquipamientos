@@ -16,20 +16,20 @@ export class ProductsRepository implements IProductsRepository {
     });
   }
 
-  findById(id: string): Promise<Product | null> {
-    return this.repo.findOne({ where: { productId: id } });
+  findById(id: string, societyId: string): Promise<Product | null> {
+    return this.repo.findOne({ where: { productId: id, societyId } });
   }
 
   async create(data: Partial<Product>): Promise<Product> {
     return this.repo.save(this.repo.create(data));
   }
 
-  async update(id: string, data: Partial<Product>): Promise<Product> {
-    await this.repo.update({ productId: id }, data);
-    return this.repo.findOneOrFail({ where: { productId: id } });
+  async update(id: string, societyId: string, data: Partial<Product>): Promise<Product> {
+    await this.repo.update({ productId: id, societyId }, data);
+    return this.repo.findOneOrFail({ where: { productId: id, societyId } });
   }
 
-  async softDelete(id: string): Promise<void> {
-    await this.repo.update({ productId: id }, { status: ProductStatus.INACTIVE });
+  async softDelete(id: string, societyId: string): Promise<void> {
+    await this.repo.update({ productId: id, societyId }, { status: ProductStatus.INACTIVE });
   }
 }
