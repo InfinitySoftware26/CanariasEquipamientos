@@ -1,6 +1,6 @@
 import { BadRequestException, Inject, Injectable } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { Repository } from "typeorm";
+import { In, Repository } from "typeorm";
 
 import {
   ISalesRepository,
@@ -59,22 +59,17 @@ export class SaleInstallmentScheduleService {
       return;
     }
 
-    /*
-     * Si las cuotas todavía no tienen pagos,
-     * podemos regenerarlas porque el admin
-     * todavía está configurando fechas.
-     */
-    if (existingInstallments.length > 0) {
-      await this.installmentRepo.delete({
-        saleId: sale.saleId,
-      });
-    }
-
     const firstDueDate = this.resolveFirstDueDate(sale, deliveryDate);
 
     const secondDueDate = this.resolveSecondDueDate(sale, firstDueDate);
 
-    const installments: Partial<Installment>[] = [];
+    const installments: Installment[] = [];
+    const existingByNumber = new Map(
+      existingInstallments.map((installment) => [
+        Number(installment.installmentNumber),
+        installment,
+      ]),
+    );
 
     for (let number = 1; number <= sale.installmentsCount; number++) {
       let dueDate: Date;
@@ -105,7 +100,7 @@ export class SaleInstallmentScheduleService {
         );
       }
 
-      installments.push({
+      const installmentData = {
         saleId: sale.saleId,
 
         clientId: sale.clientId,
@@ -116,8 +111,6 @@ export class SaleInstallmentScheduleService {
 
         amount: sale.installmentAmount,
 
-        paidAmount: 0,
-
         remainingAmount: sale.installmentAmount,
 
         dueDate: new Date(dueDate),
@@ -127,14 +120,36 @@ export class SaleInstallmentScheduleService {
         dailyLateInterestRate: Number(sale.dailyLateInterestRate ?? 0),
 
         status: InstallmentStatus.PENDING,
-      });
+        paidAmount: 0,
+        lateInterestAmount: 0,
+        lateInterestCalculatedAt: null,
+      };
+
+      const existing = existingByNumber.get(number);
+      installments.push(
+        existing
+          ? Object.assign(existing, installmentData)
+          : this.installmentRepo.create(installmentData),
+      );
     }
 
-    const entities = installments.map((installment) =>
-      this.installmentRepo.create(installment),
-    );
+    await this.installmentRepo.save(installments);
 
-    await this.installmentRepo.save(entities);
+    const excessInstallments = existingInstallments.filter(
+      (installment) =>
+        Number(installment.installmentNumber) > sale.installmentsCount,
+    );
+    if (excessInstallments.length > 0) {
+      await this.installmentRepo.delete(
+        {
+          installmentId: In(
+            excessInstallments.map(
+              (installment) => installment.installmentId,
+            ),
+          ),
+        },
+      );
+    }
   }
 
   // ─────────────────────────────────────────────────────────────

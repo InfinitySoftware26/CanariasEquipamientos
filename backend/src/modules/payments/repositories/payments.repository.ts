@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Between, Repository } from 'typeorm';
+import { Between, EntityManager, Repository } from 'typeorm';
 import { Payment } from '../entities/payment.entity';
 import { IPaymentsRepository, PaymentFilters } from '../interfaces/payments-repository.interface';
 
@@ -8,12 +8,29 @@ import { IPaymentsRepository, PaymentFilters } from '../interfaces/payments-repo
 export class PaymentsRepository implements IPaymentsRepository {
   constructor(@InjectRepository(Payment) private readonly repo: Repository<Payment>) {}
 
-  async create(data: Partial<Payment>): Promise<Payment> {
-    return this.repo.save(this.repo.create(data));
+  async create(data: Partial<Payment>, manager?: EntityManager): Promise<Payment> {
+    const repo = manager ? manager.getRepository(Payment) : this.repo;
+    return repo.save(repo.create(data));
   }
 
-  findById(id: string): Promise<Payment | null> {
-    return this.repo.findOne({ where: { paymentId: id } });
+  findById(
+    id: string,
+    manager?: EntityManager,
+    lock = false,
+  ): Promise<Payment | null> {
+    const repo = manager ? manager.getRepository(Payment) : this.repo;
+    return repo.findOne({
+      where: { paymentId: id },
+      ...(lock && manager ? { lock: { mode: 'pessimistic_write' as const } } : {}),
+    });
+  }
+
+  findByRouteSheetItemId(
+    routeSheetItemId: string,
+    manager?: EntityManager,
+  ): Promise<Payment | null> {
+    const repo = manager ? manager.getRepository(Payment) : this.repo;
+    return repo.findOne({ where: { routeSheetItemId } });
   }
 
   findBySale(saleId: string): Promise<Payment[]> {

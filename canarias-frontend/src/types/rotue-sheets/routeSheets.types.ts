@@ -1,3 +1,5 @@
+import { PaymentMethod } from "@/types/payments/payment.types";
+
 export const RouteSheetStatus = {
   PENDING: "pending",
   IN_PROGRESS: "in_progress",
@@ -204,6 +206,10 @@ export interface UpdateRouteSheetItemPayload {
   result: RouteSheetItemResult;
 
   collectedAmount?: number;
+
+  method?: PaymentMethod;
+
+  applyTransferSurcharge?: boolean;
 
   failedVisitReason?:
     | "client_absent"

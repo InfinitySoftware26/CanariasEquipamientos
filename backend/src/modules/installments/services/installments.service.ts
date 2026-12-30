@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { DataSource, Repository } from "typeorm";
+import { DataSource, EntityManager, Repository } from "typeorm";
 import { randomUUID } from "crypto";
 import {
   IInstallmentsRepository,
@@ -107,8 +107,17 @@ export class InstallmentsService {
     return installments;
   }
 
-  async findById(id: string): Promise<Installment> {
-    const installment = await this.installmentsRepo.findById(id);
+  async findById(
+    id: string,
+    manager?: EntityManager,
+    lock = false,
+  ): Promise<Installment> {
+    const installment = manager
+      ? await manager.getRepository(Installment).findOne({
+          where: { installmentId: id },
+          ...(lock ? { lock: { mode: "pessimistic_write" as const } } : {}),
+        })
+      : await this.installmentsRepo.findById(id);
 
     if (!installment) {
       throw new NotFoundException(`Cuota ${id} no encontrada`);
@@ -124,14 +133,15 @@ export class InstallmentsService {
   async getTotalToCollect(
     id: string,
     referenceDate = new Date(),
+    manager?: EntityManager,
   ): Promise<{
     remainingAmount: number;
     lateInterestAmount: number;
     totalToCollect: number;
   }> {
-    await this.calculateLateInterest(id, referenceDate);
+    await this.calculateLateInterest(id, referenceDate, manager);
 
-    const installment = await this.findById(id);
+    const installment = await this.findById(id, manager);
 
     const remainingAmount = this.roundMoney(
       Number(installment.remainingAmount ?? 0),
@@ -222,8 +232,15 @@ export class InstallmentsService {
   async payInstallment(
     id: string,
     amount: number,
+    manager?: EntityManager,
   ): Promise<InstallmentPaymentResult> {
-    let installment = await this.findById(id);
+    if (!manager) {
+      return this.dataSource.transaction((transactionManager) =>
+        this.payInstallment(id, amount, transactionManager),
+      );
+    }
+
+    let installment = await this.findById(id, manager, true);
 
     if (installment.isRefinanced) {
       throw new BadRequestException(
@@ -243,9 +260,9 @@ export class InstallmentsService {
      * Primero llevamos la mora
      * hasta el momento actual.
      */
-    await this.calculateLateInterest(id);
+    await this.calculateLateInterest(id, new Date(), manager);
 
-    installment = await this.findById(id);
+    installment = await this.findById(id, manager, true);
 
     const currentPaid = Number(installment.paidAmount ?? 0);
 
@@ -325,7 +342,7 @@ export class InstallmentsService {
       newStatus = InstallmentStatus.PENDING;
     }
 
-    await this.installmentsRepo.update(id, {
+    await this.updateInstallment(id, {
       paidAmount: newPaidAmount,
 
       remainingAmount: newRemainingCapital,
@@ -341,7 +358,7 @@ export class InstallmentsService {
       lateInterestCalculatedAt: today,
 
       status: newStatus,
-    });
+    }, manager);
 
     return {
       installmentId: id,
@@ -506,8 +523,9 @@ export class InstallmentsService {
   async calculateLateInterest(
     id: string,
     referenceDate = new Date(),
+    manager?: EntityManager,
   ): Promise<number> {
-    const installment = await this.findById(id);
+    const installment = await this.findById(id, manager, Boolean(manager));
 
     if (
       installment.status === InstallmentStatus.PAID ||
@@ -525,14 +543,14 @@ export class InstallmentsService {
         Number(installment.lateInterestAmount ?? 0) > 0 ||
         installment.status === InstallmentStatus.OVERDUE
       ) {
-        await this.installmentsRepo.update(id, {
+        await this.updateInstallment(id, {
           lateInterestAmount: 0,
           lateInterestCalculatedAt: null,
           status:
             Number(installment.paidAmount ?? 0) > 0
               ? InstallmentStatus.PARTIAL
               : InstallmentStatus.PENDING,
-        });
+        }, manager);
       }
 
       return 0;
@@ -562,9 +580,9 @@ export class InstallmentsService {
      * sea cero.
      */
     if (installment.status !== InstallmentStatus.OVERDUE) {
-      await this.installmentsRepo.update(id, {
+      await this.updateInstallment(id, {
         status: InstallmentStatus.OVERDUE,
-      });
+      }, manager);
     }
 
     /*
@@ -572,9 +590,9 @@ export class InstallmentsService {
      * no generamos nueva mora.
      */
     if (rate <= 0 || remainingAmount <= 0) {
-      await this.installmentsRepo.update(id, {
+      await this.updateInstallment(id, {
         lateInterestCalculatedAt: today,
-      });
+      }, manager);
 
       return currentInterest;
     }
@@ -612,15 +630,30 @@ export class InstallmentsService {
 
     const newInterest = this.roundMoney(currentInterest + additionalInterest);
 
-    await this.installmentsRepo.update(id, {
+    await this.updateInstallment(id, {
       lateInterestAmount: newInterest,
 
       lateInterestCalculatedAt: today,
 
       status: InstallmentStatus.OVERDUE,
-    });
+    }, manager);
 
     return newInterest;
+  }
+
+  private updateInstallment(
+    id: string,
+    updates: Partial<Installment>,
+    manager?: EntityManager,
+  ): Promise<void> {
+    if (manager) {
+      return manager
+        .getRepository(Installment)
+        .update({ installmentId: id }, updates)
+        .then(() => undefined);
+    }
+
+    return this.installmentsRepo.update(id, updates);
   }
 
   // ============================================================

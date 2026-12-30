@@ -12,6 +12,12 @@ export class CashMovement {
   @Column({ name: 'society_id', type: 'uuid' })
   societyId!: string;
 
+  @Column({ name: "account_id", type: "uuid" })
+  accountId!: string;
+
+  @Column({ name: "destination_account_id", type: "uuid", nullable: true })
+  destinationAccountId!: string | null;
+
   @Column({ name: 'staff_id', type: 'uuid' })
   staffId!: string;
 
@@ -25,10 +31,19 @@ export class CashMovement {
   concept!: string;
 
   @Column({ name: 'related_payment_id', type: 'uuid', nullable: true })
-  relatedPaymentId!: string;
+  relatedPaymentId!: string | null;
 
   @Column({ name: 'related_supplier_payment_id', type: 'uuid', nullable: true })
-  relatedSupplierPaymentId!: string;
+  relatedSupplierPaymentId!: string | null;
+
+  @Column({ name: "related_closure_id", type: "uuid", nullable: true })
+  relatedClosureId!: string | null;
+
+  @Column({ name: "source_type", type: "varchar", length: 40, nullable: true })
+  sourceType!: string | null;
+
+  @Column({ name: "source_id", type: "uuid", nullable: true })
+  sourceId!: string | null;
 
   @CreateDateColumn({ name: 'created_at' })
   createdAt!: Date;

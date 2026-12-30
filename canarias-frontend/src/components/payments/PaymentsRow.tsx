@@ -25,13 +25,26 @@ export function PaymentRow({ payment }: Props) {
       </td>
 
       <td className="px-6 py-4 font-semibold text-green-400">
-        ${payment.amount.toLocaleString()}
+        <div>${Number(payment.totalReceived ?? payment.amount).toLocaleString("es-AR")}</div>
+        {Number(payment.transferSurcharge ?? 0) > 0 && (
+          <div className="mt-1 text-xs font-normal text-white/45">
+            Base ${Number(payment.amount).toLocaleString("es-AR")} + recargo $
+            {Number(payment.transferSurcharge).toLocaleString("es-AR")}
+          </div>
+        )}
       </td>
 
       <td className="px-6 py-4">
         <span className="rounded-full bg-slate-800 px-3 py-1 text-xs capitalize text-white">
           {payment.method.replace("_", " ")}
         </span>
+        {payment.method === "transfer" && (
+          <div className="mt-1 text-xs text-white/45">
+            {payment.transferSurchargeApplied
+              ? "Recargo aplicado"
+              : "Sin recargo"}
+          </div>
+        )}
       </td>
 
       <td className="px-6 py-4">

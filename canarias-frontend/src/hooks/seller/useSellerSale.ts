@@ -4,19 +4,15 @@ import { useEffect, useMemo, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { getMySales } from "@/services/sales.service";
 import { Sale } from "@/types/sales/sale.type";
+import { normalizeSaleStatus } from "@/types/sales/saleStatus.mapper";
 
 type FilterType = "ALL" | "PENDING" | "CLOSED";
 
-const normalizeSale = (sale: Sale): Sale => ({
-  ...sale,
-  status: sale.status.toUpperCase() as Sale["status"],
-});
-
-const PENDING_STATUSES = [
+const PENDING_STATUSES = new Set([
   "PENDING_ADMIN_VALIDATION",
   "PENDING_ENVIRONMENTAL_VISIT",
   "PENDING_DELIVERY",
-];
+]);
 
 export function useSellerSales() {
   const router = useRouter();
@@ -39,7 +35,7 @@ export function useSellerSales() {
         throw new Error("Respuesta inválida de ventas");
       }
 
-      setSales(data.map(normalizeSale));
+      setSales(data);
     } catch (err) {
       console.error(err);
       setError("No se pudieron cargar tus ventas");
@@ -57,10 +53,14 @@ export function useSellerSales() {
     if (filter === "ALL") return sales;
 
     if (filter === "PENDING") {
-      return sales.filter((s) => PENDING_STATUSES.includes(s.status));
+      return sales.filter((sale) =>
+        PENDING_STATUSES.has(normalizeSaleStatus(sale.status)),
+      );
     }
 
-    return sales.filter((s) => s.status === "closed");
+    return sales.filter(
+      (sale) => normalizeSaleStatus(sale.status) === "CLOSED",
+    );
   }, [sales, filter]);
 
   // ---------------- STATS ----------------
@@ -71,24 +71,26 @@ export function useSellerSales() {
       (acc, sale) => {
         acc.total++;
 
+        const status = normalizeSaleStatus(sale.status);
         const saleDate = new Date(sale.saleDate);
 
         if (
           saleDate.getMonth() === now.getMonth() &&
-          saleDate.getFullYear() === now.getFullYear()
+          saleDate.getFullYear() === now.getFullYear() &&
+          status === "CLOSED"
         ) {
           acc.monthlyCommission += Number(sale.sellerCommission ?? 0);
         }
 
-        if (PENDING_STATUSES.includes(sale.status)) {
-          if (sale.status === "pending_admin_validation") acc.adminValidation++;
+        if (PENDING_STATUSES.has(status)) {
+          if (status === "PENDING_ADMIN_VALIDATION") acc.adminValidation++;
 
-          if (sale.status === "pending_environmental_visit") acc.envVisit++;
+          if (status === "PENDING_ENVIRONMENTAL_VISIT") acc.envVisit++;
 
-          if (sale.status === "pending_delivery") acc.delivery++;
+          if (status === "PENDING_DELIVERY") acc.delivery++;
         }
 
-        if (sale.status === "closed") {
+        if (status === "CLOSED") {
           acc.closed++;
         }
 

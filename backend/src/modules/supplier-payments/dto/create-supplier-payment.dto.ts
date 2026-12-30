@@ -7,6 +7,14 @@ export class CreateSupplierPaymentDto {
   @IsUUID()
   supplierId!: string;
 
+  @ApiProperty({ description: "UUID de la cuenta financiera de origen" })
+  @IsUUID()
+  accountId!: string;
+
+  @ApiProperty({ description: "Clave UUID estable para evitar pagos duplicados por reintento" })
+  @IsUUID()
+  idempotencyKey!: string;
+
   @ApiProperty({ example: 50000 })
   @IsNumber()
   @IsPositive()

@@ -155,6 +155,9 @@ Actualmente contiene:
   "staffId": "uuid",
   "routeSheetItemId": "uuid",
   "amount": 15000,
+  "transferSurcharge": 0,
+  "totalReceived": 15000,
+  "transferSurchargeApplied": false,
   "method": "cash",
   "paymentDate": "2026-09-25T15:30:00.000Z",
   "notes": "Pago realizado",
@@ -233,7 +236,8 @@ Authorization: Bearer <token>
   "saleId": "SALE_UUID",
   "clientId": "CLIENT_UUID",
   "amount": 15000,
-  "method": "cash",
+  "method": "transfer",
+  "applyTransferSurcharge": true,
   "installmentId": "INSTALLMENT_UUID",
   "notes": "Pago de cuota"
 }
@@ -245,8 +249,9 @@ Authorization: Bearer <token>
 | --------------- | ------------- | ----------: | ------------------------------- |
 | `saleId`        | UUID          |          Sí | Venta asociada                  |
 | `clientId`      | UUID          |          Sí | Cliente que realiza el pago     |
-| `amount`        | number        |          Sí | Monto cobrado                   |
+| `amount`        | number        |          Sí | Monto base que se imputa        |
 | `method`        | PaymentMethod |          Sí | Forma de pago                   |
+| `applyTransferSurcharge` | boolean | No | Aplica el 21% solo con `transfer`; habilitado por defecto |
 | `installmentId` | UUID          |          No | Cuota a imputar automáticamente |
 | `notes`         | string        |          No | Observaciones                   |
 
@@ -282,7 +287,8 @@ imputación automática
 installmentId
 ```
 
-La imputación se realiza por el monto total del pago.
+La imputación se realiza por el monto base. El recargo no se imputa a la cuota.
+El total recibido se calcula como `amount + transferSurcharge`.
 
 ---
 
@@ -303,6 +309,9 @@ clientId
 saleId
 staffId
 amount
+transferSurcharge
+totalReceived
+transferSurchargeApplied
 method
 paymentDate
 notes
@@ -426,6 +435,7 @@ amount
 installmentId
 routeSheetItemId
 method
+applyTransferSurcharge
 notes
 ```
 
@@ -512,6 +522,9 @@ saleId
 staffId
 routeSheetItemId
 amount
+transferSurcharge
+totalReceived
+transferSurchargeApplied
 method
 paymentDate
 notes
@@ -617,36 +630,26 @@ applyPayment(paymentId, payload)
 
 ---
 
-# 18. Estado actual respecto al recargo por transferencia
+# 18. Recargo por transferencia
 
-Actualmente el API de Payments **todavía no implementa** el recargo opcional del 21%.
+Cuando `method` es `transfer`, el API permite aplicar un recargo opcional del 21%
+sobre el monto base. Si se omite `applyTransferSurcharge`, queda habilitado;
+para desactivarlo se debe enviar `false`. Con cualquier otro método no se aplica,
+aunque el flag sea `true`.
 
-El backend actualmente registra solamente:
-
-```text
-amount
-method
-```
-
-Por lo tanto, la futura implementación deberá ampliar el contrato de Payments para diferenciar:
+El backend conserva:
 
 ```text
-monto base
-recargo por transferencia
-total recibido
+monto base: amount
+recargo: transferSurcharge
+total recibido: totalReceived
+indicador: transferSurchargeApplied
 ```
 
-El recargo deberá permanecer separado del monto base y no deberá modificar el importe de la cuota.
-
-Esta modificación corresponde a una evolución posterior del API y deberá acompañarse con:
-
-* modificación de DTO;
-* modificación de entidad;
-* migración de base de datos;
-* actualización del servicio;
-* actualización de tipos frontend;
-* actualización del formulario de registro de pagos;
-* integración con Caja.
+La imputación a cuotas y el límite disponible de un pago usan únicamente el monto
+base (`amount`). Los pagos anteriores a la migración quedan con recargo cero y
+`totalReceived` igual a `amount`. El Excel de cobranzas expone base, recargo y
+total recibido en columnas separadas.
 
 ---
 
@@ -658,10 +661,8 @@ El API actual de Payments no contempla:
 * reversión de pagos;
 * notas de crédito;
 * integración directa con plataformas bancarias;
-* reportes específicos de recargos por transferencia;
-* cálculo de recargo por transferencia del 21%.
+* reportes específicos de recargos por transferencia.
 
-La funcionalidad de recargo del 21% queda definida como regla de negocio para su implementación en la siguiente evolución del módulo.
 
 ---
 

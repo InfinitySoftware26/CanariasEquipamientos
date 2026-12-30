@@ -22,7 +22,7 @@ export function PaymentTable({ payments }: Props) {
 
               <th className="px-6 py-4">Fecha</th>
 
-              <th className="px-6 py-4">Importe</th>
+              <th className="px-6 py-4">Total recibido</th>
 
               <th className="px-6 py-4">Método</th>
 

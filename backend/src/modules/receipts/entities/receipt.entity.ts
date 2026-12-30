@@ -12,10 +12,16 @@ export class Receipt {
   receiptNumber!: number;
 
   @Column({ name: 'payment_id', type: 'uuid', nullable: true })
-  paymentId!: string;
+  paymentId!: string | null;
 
   @Column({ name: 'supplier_payment_id', type: 'uuid', nullable: true })
-  supplierPaymentId!: string;
+  supplierPaymentId!: string | null;
+
+  @Column({ name: "account_id", type: "uuid", nullable: true })
+  accountId!: string | null;
+
+  @Column({ name: "account_name", type: "varchar", length: 100, nullable: true })
+  accountName!: string | null;
 
   @Column({ type: 'decimal', precision: 12, scale: 2 })
   amount!: number;

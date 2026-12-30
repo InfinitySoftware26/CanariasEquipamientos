@@ -6,13 +6,18 @@ import { PaymentsRepository } from './repositories/payments.repository';
 import { PaymentInstallmentApplicationsRepository } from './repositories/payment-installment-applications.repository';
 import { Payment } from './entities/payment.entity';
 import { PaymentInstallmentApplication } from './entities/payment-installment-application.entity';
+import { RouteSheetItem } from '../route-sheets/entities/route-sheet-item.entity';
 import { PAYMENTS_REPOSITORY } from './interfaces/payments-repository.interface';
 import { PAYMENT_INSTALLMENT_APPLICATIONS_REPOSITORY } from './interfaces/payment-installment-applications-repository.interface';
 import { InstallmentsModule } from '../installments/installments.module';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Payment, PaymentInstallmentApplication]),
+    TypeOrmModule.forFeature([
+      Payment,
+      PaymentInstallmentApplication,
+      RouteSheetItem,
+    ]),
     InstallmentsModule,
   ],
   controllers: [PaymentsController],

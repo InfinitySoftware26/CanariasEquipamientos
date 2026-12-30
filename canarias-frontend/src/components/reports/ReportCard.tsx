@@ -9,6 +9,7 @@ interface ReportCardProps {
   title: string;
   description: string;
   format: ReportFormat;
+  buttonLabel?: string;
   onDownload?: () => void;
   disabled?: boolean;
   comingSoon?: boolean;
@@ -21,6 +22,7 @@ export function ReportCard({
   title,
   description,
   format,
+  buttonLabel = "Descargar",
   onDownload,
   disabled = false,
   comingSoon = false,
@@ -71,7 +73,7 @@ export function ReportCard({
             Generando...
           </>
         ) : (
-          "Descargar"
+          buttonLabel
         )}
       </button>
     </div>

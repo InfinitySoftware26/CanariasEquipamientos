@@ -41,6 +41,7 @@ export interface ClosureFilters {
 export interface ValidateClosurePayload {
   status: "validated" | "rejected";
   observations?: string;
+  accountId?: string;
 }
 
 export interface CreateClosurePayload {

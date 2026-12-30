@@ -25,6 +25,7 @@ import { SalesService } from "../services/sales.service";
 import { CreateSaleDto } from "../dto/create-sale.dto";
 import { ValidateSaleDto } from "../dto/validate-sale.dto";
 import { FailDeliveryDto } from "../dto/fail-delivery.dto";
+import { DeliverSaleDto } from "../dto/deliver-sale.dto";
 import { AssignCollectorDto } from "../dto/assign-collector.dto";
 import { UpdateObservationDto } from "../dto/update-observation.dto";
 import { CloseSaleDto } from "../dto/close-sale.dto";
@@ -174,7 +175,7 @@ export class SalesController {
   // ─────────────────────────────────────────────────────────────
 
   @Post()
-  @Roles(StaffRole.SELLER, StaffRole.ADMIN, StaffRole.MANAGER)
+  @Roles(StaffRole.SELLER, StaffRole.ADMIN)
   @ApiOperation({
     summary: "Cargar nueva venta",
   })
@@ -241,12 +242,7 @@ export class SalesController {
   // ─────────────────────────────────────────────────────────────
 
   @Patch(":id/env-validate")
-  @Roles(
-    StaffRole.ADMIN,
-    StaffRole.MANAGER,
-    StaffRole.SUPER_ADMIN,
-    StaffRole.COLLECTOR,
-  )
+  @Roles(StaffRole.COLLECTOR)
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({
     summary: "Validación ambiental: aprobar o rechazar",
@@ -315,7 +311,7 @@ export class SalesController {
   // ─────────────────────────────────────────────────────────────
 
   @Patch(":id/deliver")
-  @Roles(StaffRole.COLLECTOR, StaffRole.ADMIN, StaffRole.MANAGER)
+  @Roles(StaffRole.COLLECTOR)
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({
     summary: "Marcar venta como entregada",
@@ -324,10 +320,13 @@ export class SalesController {
     @Param("id", ParseUUIDPipe)
     id: string,
 
+    @Body()
+    dto: DeliverSaleDto,
+
     @CurrentUser()
     user: JwtPayload,
   ) {
-    return this.salesService.deliver(id, user);
+    return this.salesService.deliver(id, user, dto);
   }
 
   // ─────────────────────────────────────────────────────────────
@@ -335,7 +334,7 @@ export class SalesController {
   // ─────────────────────────────────────────────────────────────
 
   @Patch(":id/fail-delivery")
-  @Roles(StaffRole.COLLECTOR, StaffRole.ADMIN, StaffRole.MANAGER)
+  @Roles(StaffRole.COLLECTOR)
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({
     summary: "Registrar intento de entrega fallido",
@@ -358,7 +357,7 @@ export class SalesController {
   // ─────────────────────────────────────────────────────────────
 
   @Patch(":id/close")
-  @Roles(StaffRole.ADMIN, StaffRole.MANAGER, StaffRole.SUPER_ADMIN)
+  @Roles(StaffRole.ADMIN, StaffRole.SUPER_ADMIN)
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({
     summary: "Cerrar venta post entrega",

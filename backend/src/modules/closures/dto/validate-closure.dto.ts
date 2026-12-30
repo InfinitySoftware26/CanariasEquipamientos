@@ -1,4 +1,4 @@
-import { IsIn, IsOptional, IsString } from 'class-validator';
+import { IsIn, IsOptional, IsString, IsUUID } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class ValidateClosureDto {
@@ -10,4 +10,9 @@ export class ValidateClosureDto {
   @IsOptional()
   @IsString()
   observations?: string;
+
+  @ApiPropertyOptional({ description: "Cuenta financiera receptora obligatoria al validar" })
+  @IsOptional()
+  @IsUUID()
+  accountId?: string;
 }

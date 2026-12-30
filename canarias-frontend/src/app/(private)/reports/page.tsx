@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 
 import { useAuthStore } from "@/store/auth.store";
 import { StaffRole } from "@/types/auth.types";
@@ -10,6 +11,7 @@ import {
   downloadCollectionsExcel,
   downloadFailedVisitsPdf,
   downloadPendingInstallmentsExcel,
+  downloadSupplierPaymentsExcel,
 } from "@/services/reports/reports.service";
 
 import { ReportCard } from "@/components/reports/ReportCard";
@@ -20,6 +22,7 @@ const dateInputClass =
   "w-full rounded-lg border border-white/10 bg-slate-900 px-3 py-2 text-sm text-white outline-none focus:border-[#F5A300]";
 
 export default function ReportsPage() {
+  const router = useRouter();
   const activeRole = useAuthStore((state) => state.activeRole);
   const allowed = !!activeRole && ALLOWED_ROLES.includes(activeRole);
 
@@ -30,6 +33,10 @@ export default function ReportsPage() {
   const [cashMovementsFrom, setCashMovementsFrom] = useState("");
   const [cashMovementsTo, setCashMovementsTo] = useState("");
   const cashMovementsDownload = useReportDownload();
+
+  const [supplierPaymentsFrom, setSupplierPaymentsFrom] = useState("");
+  const [supplierPaymentsTo, setSupplierPaymentsTo] = useState("");
+  const supplierPaymentsDownload = useReportDownload();
 
   const pendingInstallmentsDownload = useReportDownload();
   const failedVisitsDownload = useReportDownload();
@@ -57,10 +64,9 @@ export default function ReportsPage() {
 
       {/* BANNER */}
       <div className="rounded-2xl border border-[#F5A300]/20 bg-[#F5A300]/5 p-4 text-sm text-white/70">
-        Algunos reportes todavía no tienen un endpoint general en el backend
-        (hoja de ruta y recibos se descargan desde el detalle de cada
-        registro; el cierre diario en PDF está pendiente de desarrollo) y
-        aparecen marcados como &quot;Próximamente&quot;.
+        Los PDF de hojas de ruta, cierres de caja y recibos se descargan desde
+        sus respectivos módulos. Esta pantalla concentra reportes generales de
+        la sociedad.
       </div>
 
       {/* CARDS */}
@@ -164,28 +170,56 @@ export default function ReportsPage() {
         </ReportCard>
 
         <ReportCard
-          title="Hoja de ruta"
-          description="PDF de la hoja de ruta de un cobrador."
+          title="Cierres de caja"
+          description="Consultá cajas y descargá el PDF de apertura o cierre."
           format="pdf"
-          comingSoon
-          tooltip="Disponible desde el detalle de la hoja de ruta"
-        />
-
-        <ReportCard
-          title="Cierre diario"
-          description="PDF del cierre diario de cobranza declarado."
-          format="pdf"
-          comingSoon
-          tooltip="Próximamente"
+          buttonLabel="Ver cajas"
+          onDownload={() => router.push("/balances")}
         />
 
         <ReportCard
           title="Recibos"
-          description="PDF del recibo de un pago."
+          description="Emití recibos y descargá sus comprobantes en PDF."
           format="pdf"
-          comingSoon
-          tooltip="Disponible desde el detalle del pago"
+          buttonLabel="Ver recibos"
+          onDownload={() => router.push("/receipts")}
         />
+
+        <ReportCard
+          title="Pagos a proveedores"
+          description="Detalle de pagos a proveedores en el rango seleccionado."
+          format="excel"
+          loading={supplierPaymentsDownload.loading}
+          onDownload={() =>
+            supplierPaymentsDownload.download(() =>
+              downloadSupplierPaymentsExcel({
+                from: supplierPaymentsFrom || undefined,
+                to: supplierPaymentsTo || undefined,
+              }),
+            )
+          }
+        >
+          <div className="grid grid-cols-2 gap-2">
+            <input
+              type="date"
+              value={supplierPaymentsFrom}
+              onChange={(event) => setSupplierPaymentsFrom(event.target.value)}
+              className={dateInputClass}
+            />
+            <input
+              type="date"
+              value={supplierPaymentsTo}
+              onChange={(event) => setSupplierPaymentsTo(event.target.value)}
+              className={dateInputClass}
+            />
+          </div>
+
+          {supplierPaymentsDownload.error && (
+            <p className="text-xs text-red-400">
+              {supplierPaymentsDownload.error}
+            </p>
+          )}
+        </ReportCard>
       </section>
     </div>
   );

@@ -11,6 +11,7 @@ import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 
 import { RouteSheetItemResult } from "../../../common/enums/route-sheet-item-result.enum";
 import { FailedVisitReason } from "../../../common/enums/failed-visit-reason.enum";
+import { PaymentMethod } from "../../../common/enums/payment-method.enum";
 
 export class UpdateRouteSheetItemDto {
   // ============================================================
@@ -37,6 +38,23 @@ export class UpdateRouteSheetItemDto {
   @IsNumber()
   @IsPositive()
   collectedAmount?: number;
+
+  @ApiPropertyOptional({
+    enum: PaymentMethod,
+    description: "Forma de pago de la cobranza; por defecto efectivo.",
+  })
+  @IsOptional()
+  @IsEnum(PaymentMethod)
+  method?: PaymentMethod;
+
+  @ApiPropertyOptional({
+    description:
+      "Aplica el recargo del 21% a transferencias. Por defecto está habilitado.",
+    default: true,
+  })
+  @IsOptional()
+  @IsBoolean()
+  applyTransferSurcharge?: boolean;
 
   // ============================================================
   // ENTREGA DEL PRODUCTO

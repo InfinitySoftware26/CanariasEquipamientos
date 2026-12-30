@@ -41,6 +41,7 @@ import { FailedVisitsService } from "../../failed-visits/services/failed-visits.
 import { RouteSheetsService } from "./route-sheets.service";
 
 import { JwtPayload } from "../../auth/interfaces/jwt-payload.interface";
+import { DataSource, EntityManager } from "typeorm";
 
 @Injectable()
 export class RouteSheetItemsService {
@@ -60,6 +61,8 @@ export class RouteSheetItemsService {
     private readonly failedVisitsService: FailedVisitsService,
 
     private readonly routeSheetsService: RouteSheetsService,
+
+    private readonly dataSource: DataSource,
   ) {}
 
   // ============================================================
@@ -162,6 +165,11 @@ export class RouteSheetItemsService {
   ): Promise<void> {
     const item = await this.findById(id);
 
+    if (item.itemType === RouteSheetItemType.INSTALLMENT) {
+      await this.updateInstallmentResult(id, dto, user);
+      return;
+    }
+
     const routeSheet = await this.routeSheetsRepo.findById(item.routeSheetId);
 
     if (!routeSheet) {
@@ -196,38 +204,6 @@ export class RouteSheetItemsService {
 
     if (item.result !== RouteSheetItemResult.PENDING) {
       throw new BadRequestException("La visita ya fue registrada");
-    }
-
-    // ==========================================================
-    // COBRANZA RECURRENTE
-    // ==========================================================
-
-    if (
-      item.itemType === RouteSheetItemType.INSTALLMENT &&
-      dto.result === RouteSheetItemResult.COMPLETED
-    ) {
-      await this.registerInstallmentCollection(
-        item,
-        routeSheet.staffId,
-        routeSheet.societyId,
-        dto,
-      );
-    }
-
-    // ==========================================================
-    // VISITA FALLIDA DE COBRANZA
-    // ==========================================================
-
-    if (
-      item.itemType === RouteSheetItemType.INSTALLMENT &&
-      dto.result === RouteSheetItemResult.FAILED
-    ) {
-      await this.registerFailedCollectionVisit(
-        item,
-        routeSheet.staffId,
-        routeSheet.societyId,
-        dto,
-      );
     }
 
     // ==========================================================
@@ -287,11 +263,99 @@ export class RouteSheetItemsService {
   // COBRO DE CUOTA RECURRENTE
   // ============================================================
 
+  private async updateInstallmentResult(
+    id: string,
+    dto: UpdateRouteSheetItemDto,
+    user: JwtPayload,
+  ): Promise<void> {
+    await this.dataSource.transaction(async (manager) => {
+      const item = await this.itemsRepo.findByIdForUpdate(id, manager);
+
+      if (!item) {
+        throw new NotFoundException(`Ítem de hoja de ruta ${id} no encontrado`);
+      }
+
+      if (item.itemType !== RouteSheetItemType.INSTALLMENT) {
+        throw new BadRequestException("El ítem no corresponde a una cobranza");
+      }
+
+      const routeSheet = await this.routeSheetsRepo.findById(
+        item.routeSheetId,
+        manager,
+      );
+
+      if (!routeSheet) {
+        throw new NotFoundException(
+          `Hoja de ruta ${item.routeSheetId} no encontrada`,
+        );
+      }
+
+      if (routeSheet.societyId !== user.societyId) {
+        throw new ForbiddenException(
+          "La hoja de ruta no pertenece a esta sociedad",
+        );
+      }
+
+      if (user.role === StaffRole.COLLECTOR && routeSheet.staffId !== user.sub) {
+        throw new ForbiddenException(
+          "No eres el cobrador asignado a esta hoja de ruta",
+        );
+      }
+
+      if (
+        item.result === RouteSheetItemResult.COMPLETED &&
+        dto.result === RouteSheetItemResult.COMPLETED
+      ) {
+        await this.registerInstallmentCollection(
+          item,
+          routeSheet.staffId,
+          routeSheet.societyId,
+          dto,
+          manager,
+        );
+        return;
+      }
+
+      if (item.result !== RouteSheetItemResult.PENDING) {
+        throw new BadRequestException("La visita ya fue registrada");
+      }
+
+      if (dto.result === RouteSheetItemResult.COMPLETED) {
+        await this.registerInstallmentCollection(
+          item,
+          routeSheet.staffId,
+          routeSheet.societyId,
+          dto,
+          manager,
+        );
+      } else if (dto.result === RouteSheetItemResult.FAILED) {
+        await this.registerFailedCollectionVisit(
+          item,
+          routeSheet.staffId,
+          routeSheet.societyId,
+          dto,
+          manager,
+        );
+      }
+
+      await this.itemsRepo.updateResult(
+        id,
+        dto.result,
+        dto.collectedAmount,
+        dto.notes,
+        dto.productDelivered,
+        dto.paymentReceived,
+        manager,
+      );
+    });
+  }
+
   private async registerInstallmentCollection(
     item: RouteSheetItem,
     staffId: string,
     societyId: string,
     dto: UpdateRouteSheetItemDto,
+    manager: EntityManager,
   ): Promise<void> {
     if (dto.collectedAmount === undefined || dto.collectedAmount <= 0) {
       throw new BadRequestException(
@@ -314,8 +378,12 @@ export class RouteSheetItemsService {
 
       amount: dto.collectedAmount,
 
+      method: dto.method,
+
+      applyTransferSurcharge: dto.applyTransferSurcharge,
+
       notes: dto.notes,
-    });
+    }, manager);
   }
 
   // ============================================================
@@ -327,6 +395,7 @@ export class RouteSheetItemsService {
     staffId: string,
     societyId: string,
     dto: UpdateRouteSheetItemDto,
+    manager: EntityManager,
   ): Promise<void> {
     if (!dto.failedVisitReason) {
       throw new BadRequestException(
@@ -352,7 +421,7 @@ export class RouteSheetItemsService {
       reason: dto.failedVisitReason,
 
       notes: dto.notes,
-    });
+    }, manager);
   }
 
   // ============================================================
@@ -388,8 +457,10 @@ export class RouteSheetItemsService {
     // COBRADOR
     // ==========================================================
 
-    if (sale.assignedCollectorId && sale.assignedCollectorId !== staffId) {
-      throw new ForbiddenException("La venta pertenece a otro cobrador");
+    if (sale.assignedCollectorId !== staffId) {
+      throw new ForbiddenException(
+        "La venta no está asignada al cobrador de esta hoja de ruta",
+      );
     }
 
     // ==========================================================
@@ -450,6 +521,10 @@ export class RouteSheetItemsService {
 
         amount: dto.collectedAmount,
 
+        method: dto.method,
+
+        applyTransferSurcharge: dto.applyTransferSurcharge,
+
         notes: dto.notes ?? "Primera cuota cobrada durante la entrega",
       });
     }
@@ -459,6 +534,7 @@ export class RouteSheetItemsService {
     // ==========================================================
 
     await this.salesService.deliver(item.saleId, user, {
+      productDelivered: true,
       dniCopyReceived: dto.dniCopyReceived ?? false,
 
       contractReceived: dto.contractReceived ?? false,

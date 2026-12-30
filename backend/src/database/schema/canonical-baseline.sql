@@ -557,7 +557,10 @@ CREATE TABLE public."CASHBOX" (
     closed_at timestamp with time zone,
     notes text,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    updated_at timestamp with time zone DEFAULT now() NOT NULL
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    transfer_surcharge numeric(12,2) DEFAULT 0 NOT NULL,
+    total_received numeric(12,2) DEFAULT 0 NOT NULL,
+    transfer_surcharge_applied boolean DEFAULT false NOT NULL
 );
 
 
@@ -908,9 +911,30 @@ CREATE TABLE public."PRODUCTS" (
     society_id uuid,
     status public."PRODUCTS_status_enum" DEFAULT 'active'::public."PRODUCTS_status_enum" NOT NULL,
     created_at timestamp without time zone DEFAULT now() NOT NULL,
-    updated_at timestamp without time zone DEFAULT now() NOT NULL
+    updated_at timestamp without time zone DEFAULT now() NOT NULL,
+    supplier_id uuid,
+    is_returned boolean DEFAULT false NOT NULL
 );
 
+--
+-- Name: PRODUCT_PRICE_HISTORY; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public."PRODUCT_PRICE_HISTORY" (
+    history_id uuid DEFAULT extensions.uuid_generate_v4() NOT NULL,
+    product_id uuid NOT NULL,
+    society_id uuid NOT NULL,
+    changed_by uuid NOT NULL,
+    previous_price numeric(12,2) NOT NULL,
+    new_price numeric(12,2) NOT NULL,
+    change_type character varying(20) NOT NULL,
+    created_at timestamp without time zone DEFAULT now() NOT NULL,
+    CONSTRAINT "PK_product_price_history" PRIMARY KEY (history_id),
+    CONSTRAINT "FK_product_price_history_product" FOREIGN KEY (product_id) REFERENCES public."PRODUCTS"(product_id) ON DELETE RESTRICT,
+    CONSTRAINT "FK_product_price_history_society" FOREIGN KEY (society_id) REFERENCES public."SOCIETYS"(society_id) ON DELETE RESTRICT,
+    CONSTRAINT "FK_product_price_history_staff" FOREIGN KEY (changed_by) REFERENCES public."STAFF"(staff_id) ON DELETE RESTRICT,
+    CONSTRAINT "CHK_product_price_history_change_type" CHECK (change_type IN ('individual', 'bulk'))
+);
 
 
 --
@@ -2034,6 +2058,18 @@ CREATE INDEX idx_payments_staff ON public."PAYMENTS" USING btree (staff_id);
 --
 
 CREATE INDEX idx_products_society ON public."PRODUCTS" USING btree (society_id);
+
+--
+-- Name: IDX_product_price_history_product_date; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX "IDX_product_price_history_product_date" ON public."PRODUCT_PRICE_HISTORY" USING btree (product_id, created_at DESC);
+
+--
+-- Name: IDX_product_price_history_society; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX "IDX_product_price_history_society" ON public."PRODUCT_PRICE_HISTORY" USING btree (society_id);
 
 
 --

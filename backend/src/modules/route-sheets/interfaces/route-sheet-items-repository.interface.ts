@@ -3,6 +3,7 @@ import { RouteSheetItem } from "../entities/route-sheet-item.entity";
 import { RouteSheetItemResult } from "../../../common/enums/route-sheet-item-result.enum";
 
 import { InstallmentStatus } from "../../../common/enums/installment-status.enum";
+import { EntityManager } from "typeorm";
 
 export const ROUTE_SHEET_ITEMS_REPOSITORY = "ROUTE_SHEET_ITEMS_REPOSITORY";
 
@@ -19,6 +20,11 @@ export interface IRouteSheetItemsRepository {
 
   findById(id: string): Promise<RouteSheetItem | null>;
 
+  findByIdForUpdate(
+    id: string,
+    manager: EntityManager,
+  ): Promise<RouteSheetItem | null>;
+
   findActiveByInstallment(
     installmentId: string,
   ): Promise<RouteSheetItem | null>;
@@ -34,6 +40,7 @@ export interface IRouteSheetItemsRepository {
     notes?: string,
     productDelivered?: boolean,
     paymentReceived?: boolean,
+    manager?: EntityManager,
   ): Promise<void>;
 
   deleteById(id: string): Promise<void>;

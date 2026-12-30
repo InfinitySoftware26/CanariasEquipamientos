@@ -1,17 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 
 import {
   AlertTriangle,
   BarChart3,
-  CheckCircle2,
-  DollarSign,
-  FileText,
   Lock,
-  Map as MapIcon,
+  PackageSearch,
   Route,
-  TrendingUp,
   Users,
 } from "lucide-react";
 
@@ -23,6 +20,7 @@ import { useSales } from "@/hooks/sales/useSale";
 import { getOverdueInstallments } from "@/services/installments/installments.service";
 import { getPayments } from "@/services/payments/payments.service";
 import { getClosures } from "@/services/closures/closures.service";
+import { normalizeSaleStatus } from "@/types/sales/saleStatus.mapper";
 
 import type { Installment } from "@/types/installments/installment.types";
 import type { Sale } from "@/types/sales/sale.type";
@@ -65,6 +63,7 @@ type ClosureDashboardItem = {
 };
 
 export default function ManagerDashboard() {
+  const router = useRouter();
   const {
     sales,
     loading: salesLoading,
@@ -153,13 +152,20 @@ export default function ManagerDashboard() {
   const monthlySales = useMemo(() => {
     return sales.filter((sale: Sale) => isCurrentMonth(sale.saleDate));
   }, [sales]);
+  const confirmedMonthlySales = useMemo(
+    () =>
+      monthlySales.filter((sale) =>
+        ["DELIVERED", "CLOSED"].includes(normalizeSaleStatus(sale.status)),
+      ),
+    [monthlySales],
+  );
 
   const monthlySalesAmount = useMemo(() => {
-    return monthlySales.reduce(
+    return confirmedMonthlySales.reduce(
       (total, sale) => total + Number(sale.totalAmount ?? 0),
       0,
     );
-  }, [monthlySales]);
+  }, [confirmedMonthlySales]);
 
   /*
    * ==========================================================
@@ -175,7 +181,8 @@ export default function ManagerDashboard() {
 
   const monthlyCollections = useMemo(() => {
     return monthlyPayments.reduce(
-      (total, payment) => total + Number(payment.amount ?? 0),
+      (total, payment) =>
+        total + Number(payment.totalReceived ?? payment.amount ?? 0),
       0,
     );
   }, [monthlyPayments]);
@@ -188,7 +195,10 @@ export default function ManagerDashboard() {
 
   const totalOverdue = useMemo(() => {
     return overdueInstallments.reduce(
-      (total, installment) => total + Number(installment.remainingAmount ?? 0),
+      (total, installment) =>
+        total +
+        Number(installment.remainingAmount ?? 0) +
+        Number(installment.lateInterestAmount ?? 0),
       0,
     );
   }, [overdueInstallments]);
@@ -236,7 +246,7 @@ export default function ManagerDashboard() {
   const sellerRanking = useMemo<SellerRankingItem[]>(() => {
     const ranking = new globalThis.Map<string, SellerRankingItem>();
 
-    monthlySales.forEach((sale: Sale) => {
+    confirmedMonthlySales.forEach((sale: Sale) => {
       if (!sale.staffId) {
         return;
       }
@@ -265,7 +275,7 @@ export default function ManagerDashboard() {
     return Array.from(ranking.values())
       .sort((a, b) => b.amount - a.amount)
       .slice(0, 5);
-  }, [monthlySales]);
+  }, [confirmedMonthlySales]);
 
   /*
    * ==========================================================
@@ -371,9 +381,7 @@ export default function ManagerDashboard() {
           <div className="grid grid-cols-2 gap-3">
             <button
               type="button"
-              onClick={() => {
-                window.location.href = "/reports";
-              }}
+              onClick={() => router.push("/reports")}
               className="rounded-2xl border border-white/10 bg-white/5 px-5 py-4 text-left transition hover:bg-white/10"
             >
               <BarChart3 className="mb-2 text-[#F5A300]" />
@@ -385,9 +393,7 @@ export default function ManagerDashboard() {
 
             <button
               type="button"
-              onClick={() => {
-                window.location.href = "/route-sheets";
-              }}
+              onClick={() => router.push("/route-sheets")}
               className="rounded-2xl border border-white/10 bg-white/5 px-5 py-4 text-left transition hover:bg-white/10"
             >
               <Route className="mb-2 text-emerald-400" />
@@ -415,7 +421,7 @@ export default function ManagerDashboard() {
 
         <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
           <KpiCard
-            title="Ventas del mes"
+            title="Ventas confirmadas (mes)"
             value={formatCurrency(monthlySalesAmount)}
           />
 
@@ -427,44 +433,6 @@ export default function ManagerDashboard() {
           <KpiCard title="Mora total" value={formatCurrency(totalOverdue)} />
 
           <KpiCard title="Cierres pendientes" value={pendingClosures} />
-        </div>
-      </section>
-
-      {/* RESUMEN COMERCIAL */}
-
-      <section>
-        <div className="mb-4">
-          <h2 className="text-lg font-semibold text-white">
-            Resumen comercial
-          </h2>
-
-          <p className="mt-1 text-sm text-white/50">
-            Evolución de las operaciones del período.
-          </p>
-        </div>
-
-        <div className="grid gap-4 md:grid-cols-2">
-          <DashboardCard
-            title="Ventas mensuales"
-            description={`${monthlySales.length} operaciones · ${formatCurrency(
-              monthlySalesAmount,
-            )}`}
-            icon={<TrendingUp size={22} />}
-            onClick={() => {
-              window.location.href = "/sales";
-            }}
-          />
-
-          <DashboardCard
-            title="Cobranza mensual"
-            description={`${monthlyPayments.length} pagos · ${formatCurrency(
-              monthlyCollections,
-            )}`}
-            icon={<DollarSign size={22} />}
-            onClick={() => {
-              window.location.href = "/payments";
-            }}
-          />
         </div>
       </section>
 
@@ -536,75 +504,27 @@ export default function ManagerDashboard() {
           </p>
         </div>
 
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-4 md:grid-cols-3">
           <DashboardCard
             title="Cuotas vencidas"
             description={`${overdueInstallments.length} cuotas · ${formatCurrency(
               totalOverdue,
             )}`}
             icon={<AlertTriangle size={22} />}
-            onClick={() => {
-              window.location.href = "/installments";
-            }}
+            onClick={() => router.push("/installments")}
           />
 
           <DashboardCard
             title="Cierres pendientes"
             description={`${pendingClosures} pendientes de aprobación`}
             icon={<Lock size={22} />}
-            onClick={() => {
-              window.location.href = "/closures";
-            }}
+            onClick={() => router.push("/closures")}
           />
-        </div>
-      </section>
-
-      {/* ACCIONES */}
-
-      <section>
-        <div className="mb-4">
-          <h2 className="text-lg font-semibold text-white">Acciones rápidas</h2>
-
-          <p className="mt-1 text-sm text-white/50">
-            Acciones frecuentes para la gestión diaria.
-          </p>
-        </div>
-
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           <DashboardCard
-            title="Aprobar ventas"
-            description="Revisar operaciones pendientes"
-            icon={<CheckCircle2 size={22} />}
-            onClick={() => {
-              window.location.href = "/sales";
-            }}
-          />
-
-          <DashboardCard
-            title="Generar hoja de ruta"
-            description="Gestionar rutas y cobradores"
-            icon={<MapIcon size={22} />}
-            onClick={() => {
-              window.location.href = "/route-sheets";
-            }}
-          />
-
-          <DashboardCard
-            title="Consultar cobranza"
-            description="Consultar pagos registrados"
-            icon={<DollarSign size={22} />}
-            onClick={() => {
-              window.location.href = "/payments";
-            }}
-          />
-
-          <DashboardCard
-            title="Reportes"
-            description="Consultar información financiera"
-            icon={<FileText size={22} />}
-            onClick={() => {
-              window.location.href = "/reports";
-            }}
+            title="Stock y abastecimiento"
+            description="Consultar necesidades de compra y recepciones"
+            icon={<PackageSearch size={22} />}
+            onClick={() => router.push("/stock")}
           />
         </div>
       </section>

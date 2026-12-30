@@ -78,8 +78,8 @@ export default function ClosureDetailPage() {
           reconciliation={reconciliation}
           canValidate={canValidate}
           acting={acting}
-          onApprove={async () => {
-            await approve(closure.closureId);
+          onApprove={async (accountId) => {
+            await approve(closure.closureId, accountId);
             await refresh();
           }}
           onReject={async () => {

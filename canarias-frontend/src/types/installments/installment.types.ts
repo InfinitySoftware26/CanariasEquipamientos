@@ -22,6 +22,8 @@ export interface Installment {
 
   remainingAmount: number;
 
+  lateInterestAmount?: number;
+
   dueDate: string;
 
   status: InstallmentStatus;

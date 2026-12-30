@@ -23,6 +23,9 @@ import { ClientsModule } from "./modules/clients/clients.module";
 import { ZonesModule } from "./modules/zones/zones.module";
 
 import { ProductsModule } from "./modules/products/products.module";
+import { StockModule } from "./modules/stock/stock.module";
+import { FinancialAccountsModule } from "./modules/financial-accounts/financial-accounts.module";
+import { OverdueInstallmentAlertsModule } from "./modules/overdue-installment-alerts/overdue-installment-alerts.module";
 
 import { FinancingModule } from "./modules/financing/financing.module";
 
@@ -99,6 +102,12 @@ import { JwtAuthGuard } from "@common/guards";
     ZonesModule,
 
     ProductsModule,
+
+    StockModule,
+
+    FinancialAccountsModule,
+
+    OverdueInstallmentAlertsModule,
 
     FinancingModule,
 

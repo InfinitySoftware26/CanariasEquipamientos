@@ -13,6 +13,7 @@ import { SALE_HISTORY_REPOSITORY } from "../interfaces/sale-history-repository.i
 import { SALES_REPOSITORY } from "../interfaces/sales-repository.interface";
 import { SALE_VALIDATIONS_REPOSITORY } from "../interfaces/sale-validations-repository.interface";
 import { SalesService } from "./sales.service";
+import { StockService } from "../../stock/services/stock.service";
 
 describe("Condiciones financieras de una venta", () => {
   const sales = { create: jest.fn() };
@@ -48,6 +49,7 @@ describe("Condiciones financieras de una venta", () => {
         { provide: getRepositoryToken(Installment), useValue: {} },
         { provide: getRepositoryToken(Society), useValue: {} },
         { provide: FinancingService, useValue: financing },
+        { provide: StockService, useValue: {} },
       ],
     }).compile();
     service = module.get(SalesService);

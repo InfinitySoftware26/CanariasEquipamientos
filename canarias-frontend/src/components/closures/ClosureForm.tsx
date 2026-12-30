@@ -89,7 +89,7 @@ export function ClosureForm() {
             htmlFor="totalCollected"
             className="mb-2 block text-sm font-medium text-white"
           >
-            Total cobrado en el día
+            Total recibido en el día
           </label>
 
           <input
@@ -125,8 +125,8 @@ export function ClosureForm() {
       </div>
 
       <p className="text-xs text-white/40">
-        El total declarado se compara contra lo calculado por el sistema al
-        momento de la validación administrativa (conciliación).
+        Incluí los recargos de transferencia cobrados. El total se compara con
+        los pagos registrados al momento de la validación administrativa.
       </p>
 
       <div className="flex justify-end gap-3">

@@ -1,10 +1,10 @@
-import { IsNumber, IsPositive, IsOptional, IsString } from 'class-validator';
+import { IsNumber, Min, IsOptional, IsString } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class CloseCashboxDto {
-  @ApiProperty({ example: 85000, description: 'Saldo final declarado al cerrar la caja' })
+  @ApiProperty({ example: 85000, description: 'Debe coincidir con el saldo total calculado' })
   @IsNumber()
-  @IsPositive()
+  @Min(0)
   closingBalance!: number;
 
   @ApiPropertyOptional()
