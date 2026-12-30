@@ -3,6 +3,7 @@ interface KpiCardProps {
   value: string | number;
   icon?: React.ReactNode;
   trend?: "up" | "down" | "neutral";
+  onClick?: () => void;
 }
 
 export function KpiCard({
@@ -10,6 +11,7 @@ export function KpiCard({
   value,
   icon,
   trend = "neutral",
+  onClick,
 }: KpiCardProps) {
   const trendColor =
     trend === "up"
@@ -18,32 +20,28 @@ export function KpiCard({
         ? "text-red-400"
         : "text-white/60";
 
-  return (
-    <div
-      className="
-        relative
-        overflow-hidden
-        rounded-2xl
-        border
-        border-white/10
-        bg-white/5
-        p-5
-        backdrop-blur-xl
-        transition
-        hover:bg-white/[0.07]
-      "
-    >
-      {/* ICON */}
+  const className = `
+    relative overflow-hidden rounded-2xl border border-white/10
+    bg-white/5 p-5 text-left backdrop-blur-xl transition
+    ${onClick ? "cursor-pointer hover:border-[#ffa408]/40 hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffa408]" : ""}
+  `;
+
+  const content = (
+    <>
       {icon && <div className="mb-3 text-[#ffa408]">{icon}</div>}
-
-      {/* TITLE */}
       <p className="text-sm text-white/50">{title}</p>
-
-      {/* VALUE */}
       <h3 className={`mt-2 text-3xl font-bold ${trendColor}`}>{value}</h3>
-
-      {/* DECORATIVE GLOW */}
       <div className="absolute -top-10 -right-5 h-24 w-24 rounded-full bg-[#ffa408]/10 blur-2xl" />
-    </div>
+    </>
   );
+
+  if (onClick) {
+    return (
+      <button type="button" onClick={onClick} className={className}>
+        {content}
+      </button>
+    );
+  }
+
+  return <div className={className}>{content}</div>;
 }

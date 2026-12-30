@@ -34,8 +34,8 @@ export class ProductsRepository implements IProductsRepository {
     });
   }
 
-  findById(id: string): Promise<Product | null> {
-    return this.repo.findOne({ where: { productId: id } });
+  findById(id: string, societyId: string): Promise<Product | null> {
+    return this.repo.findOne({ where: { productId: id, societyId } });
   }
 
   async create(data: Partial<Product>): Promise<Product> {
@@ -44,6 +44,7 @@ export class ProductsRepository implements IProductsRepository {
 
   async update(
     id: string,
+    societyId: string,
     data: Partial<Product>,
     changedBy: string,
   ): Promise<Product> {
@@ -51,7 +52,7 @@ export class ProductsRepository implements IProductsRepository {
       const products = manager.getRepository(Product);
       const history = manager.getRepository(ProductPriceHistory);
       const product = await products.findOne({
-        where: { productId: id },
+        where: { productId: id, societyId },
         lock: { mode: 'pessimistic_write' },
       });
       if (!product) throw new NotFoundException(`Producto ${id} no encontrado`);
@@ -77,8 +78,8 @@ export class ProductsRepository implements IProductsRepository {
     });
   }
 
-  async softDelete(id: string): Promise<void> {
-    await this.repo.update({ productId: id }, { status: ProductStatus.INACTIVE });
+  async softDelete(id: string, societyId: string): Promise<void> {
+    await this.repo.update({ productId: id, societyId }, { status: ProductStatus.INACTIVE });
   }
 
   findPriceHistory(

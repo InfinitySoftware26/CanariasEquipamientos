@@ -11,6 +11,10 @@ import { getClosures } from "@/services/closures/closures.service";
 import { DailyClosure } from "@/types/closures/closure.types";
 
 export interface DashboardMetrics {
+  salesToday: number;
+
+  salesAmountToday: number;
+
   totalSales: number;
 
   pendingSales: number;
@@ -153,6 +157,10 @@ export function useAdminDashboard() {
   // ============================================================
 
   const metrics = useMemo<DashboardMetrics>(() => {
+    const today = new Date().toDateString();
+    const salesToday = sales.filter(
+      (sale) => new Date(sale.saleDate).toDateString() === today,
+    );
     const totalSales = sales.length;
 
     const totalAmount = sales.reduce(
@@ -180,6 +188,13 @@ export function useAdminDashboard() {
       totalSales > 0 ? Math.round((rejectedSales / totalSales) * 100) : 0;
 
     return {
+      salesToday: salesToday.length,
+
+      salesAmountToday: salesToday.reduce(
+        (acc, sale) => acc + Number(sale.totalAmount || 0),
+        0,
+      ),
+
       totalSales,
 
       pendingSales,

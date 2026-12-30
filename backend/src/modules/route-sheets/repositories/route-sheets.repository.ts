@@ -2,7 +2,7 @@ import { Injectable } from "@nestjs/common";
 
 import { InjectRepository } from "@nestjs/typeorm";
 
-import { Repository } from "typeorm";
+import { EntityManager, Repository } from "typeorm";
 
 import { RouteSheet } from "../entities/route-sheet.entity";
 
@@ -111,8 +111,9 @@ export class RouteSheetsRepository implements IRouteSheetsRepository {
   // BUSCAR POR ID
   // ============================================================
 
-  findById(id: string): Promise<RouteSheet | null> {
-    return this.repo.findOne({
+  findById(id: string, manager?: EntityManager): Promise<RouteSheet | null> {
+    const repo = manager ? manager.getRepository(RouteSheet) : this.repo;
+    return repo.findOne({
       where: {
         routeSheetId: id,
       },

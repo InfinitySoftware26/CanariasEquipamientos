@@ -1,6 +1,7 @@
 import { RouteSheet } from "../entities/route-sheet.entity";
 
 import { RouteSheetStatus } from "../../../common/enums/route-sheet-status.enum";
+import { EntityManager } from "typeorm";
 
 export interface RouteSheetFilters {
   zoneId?: string;
@@ -21,7 +22,7 @@ export interface IRouteSheetsRepository {
     filters?: RouteSheetFilters,
   ): Promise<RouteSheet[]>;
 
-  findById(id: string): Promise<RouteSheet | null>;
+  findById(id: string, manager?: EntityManager): Promise<RouteSheet | null>;
 
   findActiveForStaffZoneDate(
     staffId: string,

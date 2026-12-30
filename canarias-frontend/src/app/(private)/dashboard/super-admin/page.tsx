@@ -1,690 +1,300 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-
 import {
-  AlertTriangle,
   Building2,
   CheckCircle2,
-  Map,
   RefreshCw,
-  Settings,
-  ShieldCheck,
+  Shield,
   Users,
-  UserCog,
 } from "lucide-react";
-
+import { useAuth } from "@/hooks/auth/useAuth";
 import { DashboardCard } from "@/components/dashboard/DashboardCard";
+import { DashboardHero } from "@/components/dashboard/DashboardHero";
 import { KpiCard } from "@/components/dashboard/KpiCard";
+import { apiFetch } from "@/services/apiFetch.service";
+import { getStaff } from "@/services/staff.service";
+import { StaffRole } from "@/types/auth.types";
 import { useAuthStore } from "@/store/auth.store";
 
 interface Society {
-  societyId?: string;
-  id?: string;
-  name?: string;
   isActive?: boolean;
   active?: boolean;
+  status?: string;
 }
 
-interface Staff {
-  staffId?: string;
-  id?: string;
-  name?: string;
+interface StaffMember {
   role?: string;
   isActive?: boolean;
   active?: boolean;
+  status?: string;
 }
 
-interface Zone {
-  zoneId?: string;
-  id?: string;
-  name?: string;
-  isActive?: boolean;
-  active?: boolean;
+interface DashboardStats {
+  totalSocieties: number | null;
+  activeSocieties: number | null;
+  administrators: number | null;
+  managers: number | null;
+  activeUsers: number | null;
 }
 
-interface SuperAdminStats {
-  activeSocieties: number;
-  activeUsers: number;
-  administrators: number;
-  sellers: number;
-  collectors: number;
-  activeZones: number;
-  totalSocieties: number;
-  totalUsers: number;
-  totalZones: number;
-}
-
-const EMPTY_STATS: SuperAdminStats = {
-  activeSocieties: 0,
-  activeUsers: 0,
-  administrators: 0,
-  sellers: 0,
-  collectors: 0,
-  activeZones: 0,
-  totalSocieties: 0,
-  totalUsers: 0,
-  totalZones: 0,
+const INITIAL_STATS: DashboardStats = {
+  totalSocieties: null,
+  activeSocieties: null,
+  administrators: null,
+  managers: null,
+  activeUsers: null,
 };
 
-function isActive(value?: boolean) {
-  if (typeof value === "boolean") {
-    return value;
+const RESOURCE_LABELS = {
+  societies: "sociedades",
+  staff: "usuarios y roles",
+} as const;
+
+type Resource = keyof typeof RESOURCE_LABELS;
+
+function normalizeArray<T>(payload: unknown): T[] | null {
+  if (Array.isArray(payload)) return payload as T[];
+  if (!payload || typeof payload !== "object") return null;
+
+  const data = (payload as Record<string, unknown>).data;
+  if (Array.isArray(data)) return data as T[];
+  if (data && typeof data === "object") {
+    const items = (data as Record<string, unknown>).items;
+    if (Array.isArray(items)) return items as T[];
   }
 
-  return true;
+  return null;
 }
 
-function normalizeArray<T>(data: unknown): T[] {
-  if (Array.isArray(data)) {
-    return data as T[];
+function isRecordActive(record: {
+  isActive?: boolean;
+  active?: boolean;
+  status?: string;
+}): boolean | null {
+  if (typeof record.isActive === "boolean") return record.isActive;
+  if (typeof record.active === "boolean") return record.active;
+  if (typeof record.status === "string") {
+    return record.status.toLowerCase() === "active";
   }
-
-  if (
-    data &&
-    typeof data === "object" &&
-    "data" in data &&
-    Array.isArray((data as { data?: unknown }).data)
-  ) {
-    return (data as { data: T[] }).data;
-  }
-
-  if (
-    data &&
-    typeof data === "object" &&
-    "items" in data &&
-    Array.isArray((data as { items?: unknown }).items)
-  ) {
-    return (data as { items: T[] }).items;
-  }
-
-  return [];
+  return null;
 }
 
-interface SafeFetchResult<T> {
-  data: T | null;
-  status: number | null;
-  ok: boolean;
-}
-
-async function safeFetch<T>(
-  endpoint: string,
-  accessToken: string | null,
-): Promise<SafeFetchResult<T>> {
-  try {
-    if (!accessToken) {
-      console.warn(
-        `SuperAdminDashboard: no hay accessToken para consultar ${endpoint}`,
-      );
-
-      return {
-        data: null,
-        status: 401,
-        ok: false,
-      };
-    }
-
-    const response = await fetch(endpoint, {
-      method: "GET",
-      credentials: "include",
-      cache: "no-store",
-      headers: {
-        Accept: "application/json",
-        Authorization: `Bearer ${accessToken}`,
-      },
-    });
-
-    if (!response.ok) {
-      console.warn(
-        `SuperAdminDashboard: ${endpoint} respondió HTTP ${response.status}`,
-      );
-
-      return {
-        data: null,
-        status: response.status,
-        ok: false,
-      };
-    }
-
-    const contentType = response.headers.get("content-type") ?? "";
-
-    if (!contentType.includes("application/json")) {
-      console.warn(`SuperAdminDashboard: ${endpoint} no devolvió JSON`);
-
-      return {
-        data: null,
-        status: response.status,
-        ok: false,
-      };
-    }
-
-    const data = (await response.json()) as T;
-
-    return {
-      data,
-      status: response.status,
-      ok: true,
-    };
-  } catch (error) {
-    console.error(`SuperAdminDashboard: error consultando ${endpoint}`, error);
-
-    return {
-      data: null,
-      status: null,
-      ok: false,
-    };
+function countActive<T extends Parameters<typeof isRecordActive>[0]>(
+  records: T[] | null,
+): number | null {
+  if (!records || records.some((record) => isRecordActive(record) === null)) {
+    return null;
   }
+
+  return records.filter((record) => isRecordActive(record)).length;
 }
 
-export default function SuperAdminDashboard() {
+function countRole(
+  records: StaffMember[] | null,
+  role: StaffRole,
+): number | null {
+  if (!records) return null;
+  return records.filter((record) => record.role === role).length;
+}
+
+function displayMetric(value: number | null): number | string {
+  return value === null ? "—" : value;
+}
+
+export default function SuperAdminDashboardPage() {
   const router = useRouter();
-
-  const accessToken = useAuthStore((state) => state.accessToken);
-
-  const [stats, setStats] = useState<SuperAdminStats>(EMPTY_STATS);
-
+  const { user, accessToken, hydrated } = useAuth();
+  const selectedSociety = useAuthStore((state) => state.selectedSociety);
+  const [stats, setStats] = useState<DashboardStats>(INITIAL_STATS);
+  const [unavailableResources, setUnavailableResources] = useState<Resource[]>(
+    [],
+  );
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
-  /*
-   * No mostramos los errores técnicos de los endpoints
-   * al usuario.
-   *
-   * Solamente usamos este estado para saber si alguna
-   * métrica no pudo calcularse.
-   */
-  const [hasDataIssues, setHasDataIssues] = useState(false);
-
-  const apiUrl =
-    process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001/api/v1";
-
   const loadDashboard = useCallback(async () => {
     if (!accessToken) {
+      setUnavailableResources(["societies", "staff"]);
+      setStats(INITIAL_STATS);
       setLoading(false);
-      setHasDataIssues(true);
+      setRefreshing(false);
       return;
     }
 
-    try {
-      setHasDataIssues(false);
-
-      const [societiesResult, staffResult, zonesResult] = await Promise.all([
-        safeFetch<unknown>(`${apiUrl}/societies`, accessToken),
-
-        safeFetch<unknown>(`${apiUrl}/staff`, accessToken),
-
-        safeFetch<unknown>(`${apiUrl}/zones`, accessToken),
-      ]);
-
-      /*
-       * =========================================================
-       * NORMALIZACIÓN
-       * =========================================================
-       */
-
-      const societies = normalizeArray<Society>(societiesResult.data);
-
-      const staff = normalizeArray<Staff>(staffResult.data);
-
-      const zones = normalizeArray<Zone>(zonesResult.data);
-
-      /*
-       * =========================================================
-       * SOCIEDADES
-       * =========================================================
-       */
-
-      const activeSocieties = societies.filter((society) =>
-        isActive(society.isActive ?? society.active),
-      ).length;
-
-      /*
-       * =========================================================
-       * USUARIOS
-       * =========================================================
-       */
-
-      const activeUsers = staff.filter((member) =>
-        isActive(member.isActive ?? member.active),
-      ).length;
-
-      /*
-       * =========================================================
-       * ROLES
-       * =========================================================
-       */
-
-      const normalizeRole = (role?: string) =>
-        String(role ?? "")
-          .trim()
-          .toUpperCase();
-
-      const administrators = staff.filter((member) => {
-        const role = normalizeRole(member.role);
-
-        return role === "ADMIN" || role === "MANAGER";
-      }).length;
-
-      const sellers = staff.filter((member) => {
-        return normalizeRole(member.role) === "SELLER";
-      }).length;
-
-      const collectors = staff.filter((member) => {
-        return normalizeRole(member.role) === "COLLECTOR";
-      }).length;
-
-      /*
-       * =========================================================
-       * ZONAS
-       * =========================================================
-       */
-
-      const activeZones = zones.filter((zone) =>
-        isActive(zone.isActive ?? zone.active),
-      ).length;
-
-      /*
-       * =========================================================
-       * GUARDAMOS LAS MÉTRICAS
-       * =========================================================
-       */
-
-      setStats({
-        activeSocieties,
-        activeUsers,
-        administrators,
-        sellers,
-        collectors,
-        activeZones,
-
-        totalSocieties: societies.length,
-        totalUsers: staff.length,
-        totalZones: zones.length,
+    const fetchSocieties = async (): Promise<Society[]> => {
+      const response = await apiFetch("/societies", {
+        headers: { Authorization: `Bearer ${accessToken}` },
       });
+      if (!response.ok) {
+        throw new Error(
+          `No se pudieron cargar las sociedades (${response.status})`,
+        );
+      }
 
-      /*
-       * Si algún endpoint falló, no rompemos el dashboard.
-       *
-       * Tampoco mostramos "HTTP 401" al usuario.
-       */
+      const payload: unknown = await response.json();
+      const items = normalizeArray<Society>(payload);
+      if (!items) {
+        throw new Error("La respuesta de sociedades no contiene una lista");
+      }
+      return items;
+    };
 
-      setHasDataIssues(
-        !societiesResult.ok || !staffResult.ok || !zonesResult.ok,
-      );
-    } catch (error) {
-      console.error("Error cargando SuperAdminDashboard:", error);
+    const [societiesResult, staffResult] = await Promise.allSettled([
+      fetchSocieties(),
+      getStaff(),
+    ]);
+    const failedResources: Resource[] = [];
+    const societies =
+      societiesResult.status === "fulfilled" ? societiesResult.value : null;
+    const staff = staffResult.status === "fulfilled" ? staffResult.value : null;
 
-      setHasDataIssues(true);
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, [accessToken, apiUrl]);
+    if (!societies) failedResources.push("societies");
+    if (!staff) failedResources.push("staff");
+
+    setUnavailableResources(failedResources);
+    setStats({
+      totalSocieties: societies?.length ?? null,
+      activeSocieties: countActive(societies),
+      administrators: countRole(staff, StaffRole.ADMIN),
+      managers: countRole(staff, StaffRole.MANAGER),
+      activeUsers: countActive(staff),
+    });
+    setLoading(false);
+    setRefreshing(false);
+  }, [accessToken]);
 
   useEffect(() => {
+    if (!hydrated) return;
     void loadDashboard();
-  }, [loadDashboard]);
+  }, [hydrated, loadDashboard]);
 
-  const handleRefresh = () => {
+  const refresh = () => {
     setRefreshing(true);
     void loadDashboard();
   };
 
-  const hasSystemAlerts = useMemo(() => {
-    return hasDataIssues;
-  }, [hasDataIssues]);
-
-  /*
-   * ============================================================
-   * LOADING
-   * ============================================================
-   */
-
   if (loading) {
     return (
-      <div className="space-y-8">
-        <section className="relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-r from-[#10254A] via-[#16315F] to-[#21457A] p-8 shadow-xl">
-          <div className="animate-pulse space-y-5">
-            <div className="h-6 w-40 rounded-full bg-white/10" />
-
-            <div className="h-10 w-2/3 rounded-xl bg-white/10" />
-
-            <div className="h-5 w-1/2 rounded-xl bg-white/10" />
-          </div>
-        </section>
-
-        <section>
-          <div className="mb-4">
-            <div className="h-6 w-48 animate-pulse rounded bg-white/10" />
-          </div>
-
-          <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
-            {Array.from({ length: 4 }).map((_, index) => (
-              <div
-                key={index}
-                className="h-32 animate-pulse rounded-2xl border border-white/10 bg-white/5"
-              />
-            ))}
-          </div>
-        </section>
-
-        <section>
-          <div className="mb-4">
-            <div className="h-6 w-48 animate-pulse rounded bg-white/10" />
-          </div>
-
-          <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-            {Array.from({ length: 3 }).map((_, index) => (
-              <div
-                key={index}
-                className="h-32 animate-pulse rounded-2xl border border-white/10 bg-white/5"
-              />
-            ))}
-          </div>
-        </section>
-      </div>
+      <main className="space-y-8 p-6">
+        <div className="h-40 animate-pulse rounded-3xl bg-white/5" />
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+          {[...Array(5)].map((_, index) => (
+            <div
+              key={index}
+              className="h-32 animate-pulse rounded-2xl bg-white/5"
+            />
+          ))}
+        </div>
+      </main>
     );
   }
 
-  /*
-   * ============================================================
-   * DASHBOARD
-   * ============================================================
-   */
+  const displayName = user?.name ?? user?.email ?? "Administrador de plataforma";
 
   return (
-    <div className="space-y-8">
-      {/* HERO */}
-
-      <section className="relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-r from-[#10254A] via-[#16315F] to-[#21457A] p-8 shadow-xl">
-        <div className="absolute right-0 top-0 h-64 w-64 rounded-full bg-[#F5A300]/10 blur-3xl" />
-
-        <div className="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <span className="rounded-full bg-[#F5A300]/15 px-3 py-1 text-xs font-semibold uppercase tracking-widest text-[#F5A300]">
-              Super administrador
-            </span>
-
-            <h1 className="mt-4 text-4xl font-bold text-white">
-              Administración del sistema
-            </h1>
-
-            <p className="mt-3 max-w-2xl text-white/70">
-              Gestioná sociedades, usuarios, roles, zonas y la configuración
-              general de Canarias.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <button
-              type="button"
-              onClick={() => router.push("/societies")}
-              className="rounded-2xl border border-white/10 bg-white/5 px-5 py-4 text-left transition hover:bg-white/10"
-            >
-              <Building2 className="mb-2 text-[#F5A300]" />
-
-              <p className="font-semibold text-white">Sociedades</p>
-
-              <span className="text-sm text-white/60">
-                Gestionar sociedades
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => router.push("/staff")}
-              className="rounded-2xl border border-white/10 bg-white/5 px-5 py-4 text-left transition hover:bg-white/10"
-            >
-              <Users className="mb-2 text-emerald-400" />
-
-              <p className="font-semibold text-white">Usuarios</p>
-
-              <span className="text-sm text-white/60">Gestionar usuarios</span>
-            </button>
-          </div>
-        </div>
-      </section>
-
-      {/* ESTADO DE DATOS */}
-
-      {hasSystemAlerts && (
-        <section className="rounded-3xl border border-amber-500/20 bg-amber-500/10 p-5">
-          <div className="flex items-center gap-3">
-            <AlertTriangle className="text-amber-400" size={22} />
-
-            <div>
-              <p className="font-medium text-amber-300">
-                Información parcialmente disponible
-              </p>
-
-              <p className="mt-1 text-sm text-amber-200/60">
-                Algunas métricas no pudieron actualizarse. Los datos disponibles
-                continúan visibles.
-              </p>
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* KPIs */}
-
-      <section>
-        <div className="mb-4 flex items-end justify-between gap-4">
-          <div>
-            <h2 className="text-lg font-semibold text-white">Estado general</h2>
-
-            <p className="mt-1 text-sm text-white/50">
-              Datos reales de la estructura del sistema.
-            </p>
-          </div>
-
+    <main className="space-y-8 p-6">
+      <DashboardHero
+        title={`Hola, ${displayName}`}
+        badge="Superadministración"
+        subtitle={
+          selectedSociety?.name
+            ? `Sociedad activa: ${selectedSociety.name}. Revisa sus usuarios y el estado general de la plataforma.`
+            : "Supervisa el estado general de las sociedades."
+        }
+        action={
           <button
             type="button"
-            onClick={handleRefresh}
-            disabled={refreshing}
-            className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-sm font-medium text-white transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-50"
+            onClick={() => router.push("/select-society")}
+            className="rounded-xl bg-[#ffa408] px-5 py-3 font-semibold text-black transition hover:bg-[#ffb21c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
           >
-            <RefreshCw size={16} className={refreshing ? "animate-spin" : ""} />
-            Actualizar
+            Abrir selector de sociedad
+          </button>
+        }
+      />
+
+      {unavailableResources.length > 0 ? (
+        <div
+          role="status"
+          className="rounded-2xl border border-amber-400/20 bg-amber-400/10 p-4 text-sm text-amber-100"
+        >
+          No se pudieron cargar {unavailableResources
+            .map((resource) => RESOURCE_LABELS[resource])
+            .join(" y ")}. Las métricas afectadas se muestran como “—”.
+        </div>
+      ) : (
+        <div className="flex items-center gap-2 text-sm text-emerald-300">
+          <CheckCircle2 size={17} aria-hidden="true" />
+          Datos de plataforma actualizados
+        </div>
+      )}
+
+      <section aria-label="Indicadores de plataforma">
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-semibold text-white">
+              Resumen de plataforma
+            </h2>
+            <p className="mt-1 text-sm text-white/50">
+              Estado global de sociedades y personal de la sociedad activa.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={refresh}
+            disabled={refreshing}
+            aria-label="Actualizar indicadores"
+            className="rounded-xl border border-white/10 p-3 text-white/70 transition hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5A300] disabled:opacity-50"
+          >
+            <RefreshCw
+              size={18}
+              className={refreshing ? "animate-spin" : ""}
+            />
           </button>
         </div>
-
-        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
-          <KpiCard title="Sociedades activas" value={stats.activeSocieties} />
-
-          <KpiCard title="Usuarios activos" value={stats.activeUsers} />
-
-          <KpiCard title="Administradores" value={stats.administrators} />
-
-          <KpiCard title="Zonas activas" value={stats.activeZones} />
-        </div>
-      </section>
-
-      {/* USUARIOS POR ROL */}
-
-      <section>
-        <div className="mb-4">
-          <h2 className="text-lg font-semibold text-white">Usuarios por rol</h2>
-
-          <p className="mt-1 text-sm text-white/50">
-            Distribución real de usuarios según su función.
-          </p>
-        </div>
-
-        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-          <KpiCard title="Vendedores" value={stats.sellers} />
-
-          <KpiCard title="Cobradores" value={stats.collectors} />
-
-          <KpiCard title="Administradores" value={stats.administrators} />
-        </div>
-      </section>
-
-      {/* ESTRUCTURA */}
-
-      <section>
-        <div className="mb-4">
-          <h2 className="text-lg font-semibold text-white">
-            Estructura del sistema
-          </h2>
-
-          <p className="mt-1 text-sm text-white/50">
-            Cantidad total de registros disponibles.
-          </p>
-        </div>
-
-        <div className="grid gap-4 md:grid-cols-3">
-          <DashboardCard
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+          <KpiCard
             title="Sociedades"
-            description={`${stats.totalSocieties} sociedades registradas · ${stats.activeSocieties} activas`}
-            icon={<Building2 size={22} />}
-            onClick={() => router.push("/societies")}
+            value={displayMetric(stats.totalSocieties)}
+            icon={<Building2 size={19} />}
           />
+          <KpiCard
+            title="Sociedades activas"
+            value={displayMetric(stats.activeSocieties)}
+            icon={<Building2 size={19} />}
+          />
+          <KpiCard
+            title="Administradores de la sociedad"
+            value={displayMetric(stats.administrators)}
+            icon={<Shield size={19} />}
+          />
+          <KpiCard
+            title="Gerentes de la sociedad"
+            value={displayMetric(stats.managers)}
+            icon={<Users size={19} />}
+          />
+          <KpiCard
+            title="Personal activo de la sociedad"
+            value={displayMetric(stats.activeUsers)}
+            icon={<Users size={19} />}
+          />
+        </div>
+      </section>
 
+      <section aria-label="Acciones de plataforma">
+        <h2 className="mb-4 text-lg font-semibold text-white">
+          Accesos rápidos
+        </h2>
+        <div className="grid gap-4 md:grid-cols-2">
           <DashboardCard
-            title="Usuarios"
-            description={`${stats.totalUsers} usuarios registrados · ${stats.activeUsers} activos`}
+            title="Gestionar personal"
+            description={`Personal de ${selectedSociety?.name ?? "la sociedad activa"}: ${displayMetric(stats.administrators)} administradores · ${displayMetric(stats.managers)} gerentes`}
             icon={<Users size={22} />}
             onClick={() => router.push("/staff")}
           />
-
-          <DashboardCard
-            title="Zonas"
-            description={`${stats.totalZones} zonas registradas · ${stats.activeZones} activas`}
-            icon={<Map size={22} />}
-            onClick={() => router.push("/zones")}
-          />
         </div>
       </section>
-
-      {/* GESTIÓN */}
-
-      <section>
-        <div className="mb-4">
-          <h2 className="text-lg font-semibold text-white">
-            Gestión del sistema
-          </h2>
-
-          <p className="mt-1 text-sm text-white/50">
-            Administración de la estructura principal de Canarias.
-          </p>
-        </div>
-
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-          <DashboardCard
-            title="Sociedades"
-            description="Crear y administrar sociedades"
-            icon={<Building2 size={22} />}
-            onClick={() => router.push("/select-society")}
-          />
-
-          <DashboardCard
-            title="Usuarios"
-            description="Administrar usuarios del sistema"
-            icon={<Users size={22} />}
-            onClick={() => router.push("/staff")}
-          />
-
-          <DashboardCard
-            title="Roles"
-            description="Gestionar permisos y roles"
-            icon={<ShieldCheck size={22} />}
-            onClick={() => router.push("/staff")}
-          />
-
-          <DashboardCard
-            title="Zonas"
-            description="Administrar zonas operativas"
-            icon={<Map size={22} />}
-            onClick={() => router.push("/zones")}
-          />
-        </div>
-      </section>
-
-      {/* ACCIONES RÁPIDAS */}
-
-      <section>
-        <div className="mb-4">
-          <h2 className="text-lg font-semibold text-white">Acciones rápidas</h2>
-
-          <p className="mt-1 text-sm text-white/50">
-            Acciones administrativas frecuentes.
-          </p>
-        </div>
-
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-          <DashboardCard
-            title="Gestionar usuarios"
-            description="Alta, baja y modificación"
-            icon={<UserCog size={22} />}
-            onClick={() => router.push("/staff")}
-          />
-
-          <DashboardCard
-            title="Gestionar zonas"
-            description="Configurar zonas operativas"
-            icon={<Map size={22} />}
-            onClick={() => router.push("/zones")}
-          />
-
-          <DashboardCard
-            title="Configuración"
-            description="Configuración general"
-            icon={<Settings size={22} />}
-            onClick={() => router.push("/settings")}
-          />
-        </div>
-      </section>
-
-      {/* ESTADO */}
-
-      <section>
-        <div className="mb-4">
-          <h2 className="text-lg font-semibold text-white">
-            Estado del sistema
-          </h2>
-
-          <p className="mt-1 text-sm text-white/50">
-            Estado de las métricas administrativas.
-          </p>
-        </div>
-
-        {hasSystemAlerts ? (
-          <div className="rounded-3xl border border-amber-500/20 bg-amber-500/10 p-5">
-            <div className="flex items-center gap-3">
-              <AlertTriangle className="text-amber-400" size={22} />
-
-              <div>
-                <p className="font-medium text-amber-300">
-                  Información parcialmente disponible
-                </p>
-
-                <p className="mt-1 text-sm text-amber-200/60">
-                  Algunas métricas no pudieron ser consultadas. Podés actualizar
-                  nuevamente.
-                </p>
-              </div>
-            </div>
-          </div>
-        ) : (
-          <div className="rounded-3xl border border-emerald-500/20 bg-emerald-500/10 p-5">
-            <div className="flex items-center gap-3">
-              <CheckCircle2 className="text-emerald-400" size={22} />
-
-              <div>
-                <p className="font-medium text-emerald-300">
-                  Sistema operativo
-                </p>
-
-                <p className="mt-1 text-sm text-emerald-200/60">
-                  Las métricas administrativas fueron cargadas correctamente.
-                </p>
-              </div>
-            </div>
-          </div>
-        )}
-      </section>
-    </div>
+    </main>
   );
 }

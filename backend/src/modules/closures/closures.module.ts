@@ -5,7 +5,6 @@ import { ClosuresService } from './services/closures.service';
 import { ClosuresRepository } from './repositories/closures.repository';
 import { DailyClosure } from './entities/daily-closure.entity';
 import { RouteSheet } from '../route-sheets/entities/route-sheet.entity';
-import { RouteSheetItem } from '../route-sheets/entities/route-sheet-item.entity';
 import { CLOSURES_REPOSITORY } from './interfaces/closures-repository.interface';
 import { StaffModule } from '../staff/staff.module';
 import { NotificationsModule } from '../notifications/notifications.module';
@@ -19,7 +18,6 @@ import { Cashbox as CashboxEntity } from "../cashbox/entities/cashbox.entity";
     TypeOrmModule.forFeature([
       DailyClosure,
       RouteSheet,
-      RouteSheetItem,
       CashMovement,
       CashboxEntity,
     ]),

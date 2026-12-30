@@ -1,5 +1,7 @@
 import { Test } from "@nestjs/testing";
+import { DataSource, EntityManager } from "typeorm";
 import { PaymentMethod } from "../../../common/enums/payment-method.enum";
+import { RouteSheetItemResult } from "../../../common/enums/route-sheet-item-result.enum";
 import { StaffRole } from "../../../common/enums/staff-role.enum";
 import { Installment } from "../../installments/entities/installment.entity";
 import { InstallmentsService } from "../../installments/services/installments.service";
@@ -14,6 +16,7 @@ describe("PaymentsService transfer surcharge", () => {
   const paymentsRepo = {
     create: jest.fn(),
     findById: jest.fn(),
+    findByRouteSheetItemId: jest.fn(),
     findBySale: jest.fn(),
     findBySociety: jest.fn(),
     findByStaffAndDateRange: jest.fn(),
@@ -29,10 +32,27 @@ describe("PaymentsService transfer surcharge", () => {
     getTotalToCollect: jest.fn(),
     payInstallment: jest.fn(),
   };
+  const routeSheetItemRepository = {
+    findOne: jest.fn().mockResolvedValue({
+      itemId: "route-item",
+      installmentId: "installment",
+      result: RouteSheetItemResult.PENDING,
+    }),
+  };
+  const transactionManager = {
+    getRepository: jest.fn(() => routeSheetItemRepository),
+  } as unknown as EntityManager;
+  const dataSource = {
+    transaction: jest.fn(
+      (callback: (manager: EntityManager) => Promise<unknown>) =>
+        callback(transactionManager),
+    ),
+  };
   let service: PaymentsService;
 
   beforeEach(async () => {
     jest.clearAllMocks();
+    paymentsRepo.findByRouteSheetItemId.mockResolvedValue(null);
     paymentsRepo.create.mockImplementation(async (data) =>
       Object.assign(new Payment(), { paymentId: "payment", ...data }),
     );
@@ -59,6 +79,7 @@ describe("PaymentsService transfer surcharge", () => {
           useValue: applicationsRepo,
         },
         { provide: InstallmentsService, useValue: installmentsService },
+        { provide: DataSource, useValue: dataSource },
       ],
     }).compile();
 
@@ -91,13 +112,16 @@ describe("PaymentsService transfer surcharge", () => {
         totalReceived: 121,
         transferSurchargeApplied: true,
       }),
+      transactionManager,
     );
     expect(installmentsService.payInstallment).toHaveBeenCalledWith(
       "installment",
       100,
+      transactionManager,
     );
     expect(applicationsRepo.create).toHaveBeenCalledWith(
       expect.objectContaining({ appliedAmount: 100 }),
+      transactionManager,
     );
   });
 
@@ -120,6 +144,7 @@ describe("PaymentsService transfer surcharge", () => {
         totalReceived: 12.34,
         transferSurchargeApplied: false,
       }),
+      transactionManager,
     );
   });
 
@@ -141,6 +166,7 @@ describe("PaymentsService transfer surcharge", () => {
         totalReceived: 14.93,
         transferSurchargeApplied: true,
       }),
+      transactionManager,
     );
   });
 
@@ -163,6 +189,7 @@ describe("PaymentsService transfer surcharge", () => {
         totalReceived: 12.34,
         transferSurchargeApplied: false,
       }),
+      transactionManager,
     );
   });
 
@@ -183,10 +210,85 @@ describe("PaymentsService transfer surcharge", () => {
         totalReceived: 60.5,
         transferSurchargeApplied: true,
       }),
+      transactionManager,
     );
     expect(installmentsService.payInstallment).toHaveBeenCalledWith(
       "installment",
       50,
+      transactionManager,
     );
+    expect(routeSheetItemRepository.findOne).toHaveBeenCalledWith({
+      where: { itemId: "route-item" },
+      lock: { mode: "pessimistic_write" },
+    });
+  });
+
+  it("returns the existing route-sheet payment instead of applying it twice", async () => {
+    const params = {
+      societyId: "society",
+      staffId: "staff",
+      installmentId: "installment",
+      routeSheetItemId: "route-item",
+      amount: 50,
+      method: PaymentMethod.CASH,
+    };
+
+    const firstPayment = await service.registerFromCollection(params);
+    paymentsRepo.findByRouteSheetItemId.mockResolvedValue(firstPayment);
+    applicationsRepo.findByPayment.mockResolvedValue([
+      { installmentId: "installment", appliedAmount: 50 },
+    ]);
+
+    const retriedPayment = await service.registerFromCollection(params);
+
+    expect(retriedPayment).toBe(firstPayment);
+    expect(paymentsRepo.create).toHaveBeenCalledTimes(1);
+    expect(installmentsService.payInstallment).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects a retry that changes the amount of an existing route-sheet payment", async () => {
+    const params = {
+      societyId: "society",
+      staffId: "staff",
+      installmentId: "installment",
+      routeSheetItemId: "route-item",
+      amount: 50,
+      method: PaymentMethod.CASH,
+    };
+
+    const existingPayment = await service.registerFromCollection(params);
+    paymentsRepo.findByRouteSheetItemId.mockResolvedValue(existingPayment);
+    applicationsRepo.findByPayment.mockResolvedValue([
+      { installmentId: "installment", appliedAmount: 50 },
+    ]);
+
+    await expect(
+      service.registerFromCollection({ ...params, amount: 45 }),
+    ).rejects.toThrow("ya tiene registrado un cobro diferente");
+
+    expect(paymentsRepo.create).toHaveBeenCalledTimes(1);
+    expect(installmentsService.payInstallment).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not create a new payment for a resolved route item without an existing payment", async () => {
+    routeSheetItemRepository.findOne.mockResolvedValue({
+      itemId: "route-item",
+      installmentId: "installment",
+      result: RouteSheetItemResult.COMPLETED,
+    });
+
+    await expect(
+      service.registerFromCollection({
+        societyId: "society",
+        staffId: "staff",
+        installmentId: "installment",
+        routeSheetItemId: "route-item",
+        amount: 50,
+        method: PaymentMethod.CASH,
+      }),
+    ).rejects.toThrow("ya fue resuelto");
+
+    expect(paymentsRepo.create).not.toHaveBeenCalled();
+    expect(installmentsService.payInstallment).not.toHaveBeenCalled();
   });
 });

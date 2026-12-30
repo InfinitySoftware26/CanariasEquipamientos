@@ -4,7 +4,6 @@ import {
   AlertTriangle,
   CheckCircle2,
   DollarSign,
-  Map,
   Route,
   Truck,
   Users,
@@ -43,7 +42,20 @@ export default function CollectorDashboard() {
     loading,
     error,
     refresh,
+    todayRoutes,
   } = useCollectorDashboard(sales);
+  const mainRoute = todayRoutes.length === 1 ? todayRoutes[0] : null;
+  const routeHref = mainRoute
+    ? `/route-sheets/collector/${mainRoute.routeSheetId}`
+    : "/route-sheets/collector";
+  const routeActionLabel =
+    todayRoutes.length === 0
+      ? "Ver mis recorridos"
+      : mainRoute?.status === "in_progress"
+        ? "Continuar recorrido"
+        : todayRoutes.length > 1
+          ? "Elegir recorrido"
+          : "Abrir recorrido";
 
   if (salesLoading || loading) {
     return (
@@ -105,29 +117,29 @@ export default function CollectorDashboard() {
             </p>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid gap-3">
             <button
               type="button"
-              onClick={() => router.push("/route-sheets/collector")}
-              className="rounded-2xl border border-white/10 bg-white/5 px-5 py-4 text-left transition hover:bg-white/10"
+              onClick={() => router.push(routeHref)}
+              className="rounded-2xl bg-[#ffa408] px-5 py-4 text-left font-semibold text-black transition hover:bg-[#ffb21c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
             >
-              <Route className="mb-2 text-[#F5A300]" />
-
-              <p className="font-semibold text-white">Mi hoja de ruta</p>
-
-              <span className="text-sm text-white/60">Ver recorridos</span>
+              <Route className="mb-2" />
+              <p>{routeActionLabel}</p>
+              <span className="text-sm font-normal text-black/70">
+                {stats.todayRouteCount === 1
+                  ? todayRoutes[0].zoneName ?? "Recorrido asignado para hoy"
+                  : `${stats.todayRouteCount} recorridos asignados para hoy`}
+              </span>
             </button>
 
             <button
               type="button"
-              onClick={() => router.push("/route-sheets/collector")}
-              className="rounded-2xl border border-white/10 bg-white/5 px-5 py-4 text-left transition hover:bg-white/10"
+              onClick={() => router.push("/sales/collector")}
+              className="rounded-2xl border border-white/10 bg-white/5 px-5 py-4 text-left transition hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5A300]"
             >
-              <DollarSign className="mb-2 text-emerald-400" />
-
-              <p className="font-semibold text-white">Cobros</p>
-
-              <span className="text-sm text-white/60">Registrar pagos</span>
+              <Users className="mb-2 text-[#F5A300]" />
+              <p className="font-semibold text-white">Mis ventas asignadas</p>
+              <span className="text-sm text-white/60">Ver visitas y entregas</span>
             </button>
           </div>
         </div>
@@ -154,11 +166,11 @@ export default function CollectorDashboard() {
             value={formatCurrency(stats.collectedToday)}
           />
 
-          <KpiCard title="Entregas pendientes" value={stats.pendingDelivery} />
+          <KpiCard title="Entregas asignadas" value={stats.pendingDelivery} />
+
+          <KpiCard title="Visitas asignadas" value={stats.pendingVisit} />
 
           <KpiCard title="Visitas fallidas" value={stats.failedVisits} />
-
-          <KpiCard title="Rutas de hoy" value={stats.todayRouteCount} />
         </div>
       </section>
 
@@ -177,70 +189,23 @@ export default function CollectorDashboard() {
 
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           <DashboardCard
-            title="Registrar pago"
-            description="Registrar una cobranza"
+            title="Cobrar desde recorrido"
+            description="Abrir la ruta para registrar pagos"
             icon={<DollarSign size={22} />}
             onClick={() => router.push("/route-sheets/collector")}
           />
 
           <DashboardCard
-            title="Registrar entrega"
-            description="Gestionar entregas pendientes"
+            title="Visitas y entregas"
+            description="Revisar las ventas asignadas"
             icon={<Truck size={22} />}
-            onClick={() =>
-              router.push("/sales/collector?status=PENDING_DELIVERY")
-            }
-          />
-
-          <DashboardCard
-            title="Mi hoja de ruta"
-            description="Gestionar recorridos"
-            icon={<Route size={22} />}
-            onClick={() => router.push("/route-sheets/collector")}
+            onClick={() => router.push("/sales/collector")}
           />
 
           <DashboardCard
             title="Cerrar jornada"
             description="Gestionar el cierre diario"
             icon={<CheckCircle2 size={22} />}
-            onClick={() => router.push("/closures/new")}
-          />
-        </div>
-      </section>
-
-      {/* =========================================================
-          OPERACIÓN
-      ========================================================= */}
-
-      <section>
-        <div className="mb-4">
-          <h2 className="text-lg font-semibold text-white">
-            Gestión operativa
-          </h2>
-
-          <p className="mt-1 text-sm text-white/50">
-            Accedé directamente a las operaciones que requieren atención.
-          </p>
-        </div>
-
-        <div className="grid gap-4 md:grid-cols-2">
-          <DashboardCard
-            title="Visitas ambientales"
-            description={`${stats.pendingVisit} visitas pendientes`}
-            icon={<Users size={22} />}
-            onClick={() =>
-              router.push("/sales/collector?status=PENDING_ENVIRONMENTAL_VISIT")
-            }
-          />
-
-          <DashboardCard
-            title="Cierre diario"
-            description={
-              stats.closureStatus
-                ? `Estado: ${stats.closureStatus}`
-                : "Todavía no presentaste el cierre de hoy"
-            }
-            icon={<Map size={22} />}
             onClick={() => router.push("/closures/new")}
           />
         </div>

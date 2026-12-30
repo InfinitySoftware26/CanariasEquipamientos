@@ -27,10 +27,15 @@ export interface TopSellingProductRow extends ProductSalesStatistics {
 
 export interface IProductsRepository {
   findAll(societyId: string): Promise<Product[]>;
-  findById(id: string): Promise<Product | null>;
+  findById(id: string, societyId: string): Promise<Product | null>;
   create(data: Partial<Product>): Promise<Product>;
-  update(id: string, data: Partial<Product>, changedBy: string): Promise<Product>;
-  softDelete(id: string): Promise<void>;
+  update(
+    id: string,
+    societyId: string,
+    data: Partial<Product>,
+    changedBy: string,
+  ): Promise<Product>;
+  softDelete(id: string, societyId: string): Promise<void>;
   findPriceHistory(productId: string, societyId: string): Promise<ProductPriceHistory[]>;
   bulkIncreasePrices(
     societyId: string,

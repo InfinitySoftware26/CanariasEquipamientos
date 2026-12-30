@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 import { FailedVisit } from '../entities/failed-visit.entity';
 import { IFailedVisitsRepository } from '../interfaces/failed-visits-repository.interface';
 
@@ -8,8 +8,12 @@ import { IFailedVisitsRepository } from '../interfaces/failed-visits-repository.
 export class FailedVisitsRepository implements IFailedVisitsRepository {
   constructor(@InjectRepository(FailedVisit) private readonly repo: Repository<FailedVisit>) {}
 
-  async create(data: Partial<FailedVisit>): Promise<FailedVisit> {
-    return this.repo.save(this.repo.create(data));
+  async create(
+    data: Partial<FailedVisit>,
+    manager?: EntityManager,
+  ): Promise<FailedVisit> {
+    const repo = manager ? manager.getRepository(FailedVisit) : this.repo;
+    return repo.save(repo.create(data));
   }
 
   findById(id: string): Promise<FailedVisit | null> {
@@ -24,8 +28,12 @@ export class FailedVisitsRepository implements IFailedVisitsRepository {
     return this.repo.find({ where: { societyId }, order: { createdAt: 'DESC' } });
   }
 
-  countByRouteSheetItem(routeSheetItemId: string): Promise<number> {
-    return this.repo.count({ where: { routeSheetItemId } });
+  countByRouteSheetItem(
+    routeSheetItemId: string,
+    manager?: EntityManager,
+  ): Promise<number> {
+    const repo = manager ? manager.getRepository(FailedVisit) : this.repo;
+    return repo.count({ where: { routeSheetItemId } });
   }
 
   async updateReschedule(id: string, rescheduledDate: string): Promise<void> {

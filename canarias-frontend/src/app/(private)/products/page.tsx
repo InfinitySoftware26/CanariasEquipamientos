@@ -894,6 +894,12 @@ export default function ProductsPage() {
                         <div className="flex justify-end gap-2">
                           {canManage && (
                             <>
+                              <Link
+                                href={`/products/${product.productId}`}
+                                className="rounded-lg border border-white/10 px-3 py-2 text-white/70 hover:bg-white/5"
+                              >
+                                Detalle
+                              </Link>
                               <button
                                 type="button"
                                 onClick={() => startEdit(product)}

@@ -70,30 +70,18 @@ export function useSellerDashboard() {
       }
     }
 
-    const alerts: string[] = [];
-
-    if (pipeline.validation > 5) {
-      alerts.push("Tenés varias ventas esperando validación");
-    }
-
-    if (pipeline.delivery > 3) {
-      alerts.push("Hay entregas pendientes de seguimiento");
-    }
-
     return {
       kpis: {
         salesToday,
 
         approvedSales: pipeline.closed,
 
-        pendingClients: pipeline.validation + pipeline.visit,
+        pendingSales: pipeline.validation + pipeline.visit + pipeline.delivery,
 
         monthlyCommission,
       },
 
       pipeline,
-
-      alerts,
 
       loading,
 

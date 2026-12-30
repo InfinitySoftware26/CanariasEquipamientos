@@ -3,7 +3,8 @@ import {
   Injectable,
   Inject,
   NotFoundException,
-} from '@nestjs/common';
+  ForbiddenException,
+} from "@nestjs/common";
 import { IProductsRepository, PRODUCTS_REPOSITORY } from '../interfaces/products-repository.interface';
 import { CreateProductDto } from '../dto/create-product.dto';
 import { UpdateProductDto } from '../dto/update-product.dto';
@@ -24,18 +25,19 @@ export class ProductsService {
   ) {}
 
   findAll(societyId: string): Promise<Product[]> {
+    this.assertSociety(societyId);
     return this.productsRepo.findAll(societyId);
   }
 
-  async findById(id: string, societyId?: string): Promise<Product> {
-    const product = await this.productsRepo.findById(id);
-    if (!product || (societyId && product.societyId !== societyId)) {
-      throw new NotFoundException(`Producto ${id} no encontrado`);
-    }
+  async findById(id: string, societyId: string): Promise<Product> {
+    this.assertSociety(societyId);
+    const product = await this.productsRepo.findById(id, societyId);
+    if (!product) throw new NotFoundException(`Producto ${id} no encontrado`);
     return product;
   }
 
   async create(dto: CreateProductDto, societyId: string): Promise<Product> {
+    this.assertSociety(societyId);
     await this.validateSupplier(dto.supplierId, societyId);
     return this.productsRepo.create({ ...dto, societyId });
   }
@@ -46,11 +48,12 @@ export class ProductsService {
     societyId: string,
     changedBy: string,
   ): Promise<Product> {
+    this.assertSociety(societyId);
     await this.findById(id, societyId);
     if (dto.supplierId !== undefined) {
       await this.validateSupplier(dto.supplierId, societyId);
     }
-    return this.productsRepo.update(id, dto, changedBy);
+    return this.productsRepo.update(id, societyId, dto, changedBy);
   }
 
   async findPriceHistory(
@@ -66,6 +69,7 @@ export class ProductsService {
     societyId: string,
     changedBy: string,
   ): Promise<{ updatedCount: number }> {
+    this.assertSociety(societyId);
     return this.productsRepo.bulkIncreasePrices(
       societyId,
       changedBy,
@@ -113,6 +117,7 @@ export class ProductsService {
     societyId: string,
     query: TopSellingProductsQueryDto,
   ) {
+    this.assertSociety(societyId);
     this.validateDateRange(query.from, query.to);
     return this.productsRepo.findTopSellingProducts(societyId, query);
   }
@@ -123,14 +128,20 @@ export class ProductsService {
     const end = Date.parse(to);
     if (!Number.isFinite(start) || !Number.isFinite(end) || start > end) {
       throw new BadRequestException(
-        'El período de fechas informado no es válido.',
+        "El período de fechas informado no es válido.",
       );
     }
   }
 
   async deactivate(id: string, societyId: string): Promise<void> {
     await this.findById(id, societyId);
-    await this.productsRepo.softDelete(id);
+    await this.productsRepo.softDelete(id, societyId);
+  }
+
+  private assertSociety(societyId: string): void {
+    if (!societyId) {
+      throw new ForbiddenException("Seleccioná una sociedad");
+    }
   }
 
   private async validateSupplier(

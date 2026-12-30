@@ -1,5 +1,6 @@
 import { Test } from "@nestjs/testing";
 import { getRepositoryToken } from "@nestjs/typeorm";
+import { DataSource, EntityManager } from "typeorm";
 import { FailedVisitReason } from "../../../common/enums/failed-visit-reason.enum";
 import { InstallmentStatus } from "../../../common/enums/installment-status.enum";
 import { RouteSheetItemResult } from "../../../common/enums/route-sheet-item-result.enum";
@@ -56,6 +57,7 @@ describe("Entregas fallidas y mora en hojas", () => {
 
   const items = {
     findById: jest.fn(),
+    findByIdForUpdate: jest.fn(),
     updateResult: jest.fn(),
     findActiveDeliveryBySale: jest.fn(),
     findLatestFailedDeliveryBySale: jest.fn(),
@@ -67,9 +69,17 @@ describe("Entregas fallidas y mora en hojas", () => {
   };
   const sales = { failDelivery: jest.fn(), findById: jest.fn(), deliver: jest.fn() };
   const payments = { registerFromCollection: jest.fn() };
+  const failedVisits = { record: jest.fn() };
   const saleRepo = { findOne: jest.fn(), createQueryBuilder: jest.fn() };
   const clientRepo = { findOne: jest.fn(), find: jest.fn() };
   const installmentRepo = { findOne: jest.fn() };
+  const transactionManager = {} as EntityManager;
+  const dataSource = {
+    transaction: jest.fn(
+      (callback: (manager: EntityManager) => Promise<unknown>) =>
+        callback(transactionManager),
+    ),
+  };
   const installments = {
     calculateLateInterest: jest.fn(),
     findById: jest.fn(),
@@ -89,7 +99,7 @@ describe("Entregas fallidas y mora en hojas", () => {
         { provide: ROUTE_SHEETS_REPOSITORY, useValue: sheets },
         { provide: SalesService, useValue: sales },
         { provide: PaymentsService, useValue: payments },
-        { provide: FailedVisitsService, useValue: {} },
+        { provide: FailedVisitsService, useValue: failedVisits },
         { provide: InstallmentsService, useValue: installments },
         { provide: getRepositoryToken(Zone), useValue: {} },
         { provide: getRepositoryToken(StaffZone), useValue: {} },
@@ -97,6 +107,7 @@ describe("Entregas fallidas y mora en hojas", () => {
         { provide: getRepositoryToken(Client), useValue: clientRepo },
         { provide: getRepositoryToken(Installment), useValue: installmentRepo },
         { provide: getRepositoryToken(Sale), useValue: saleRepo },
+        { provide: DataSource, useValue: dataSource },
       ],
     }).compile();
     itemService = module.get(RouteSheetItemsService);
@@ -179,17 +190,90 @@ describe("Entregas fallidas y mora en hojas", () => {
   });
 
   it("permite registrar un cobro parcial de una cuota posterior", async () => {
-    items.findById.mockReset().mockResolvedValue({
+    const collectionItem = {
       ...item,
       itemType: RouteSheetItemType.INSTALLMENT,
       installmentId: "installment-2",
-    });
+    };
+    items.findById.mockReset().mockResolvedValue(collectionItem);
+    items.findByIdForUpdate.mockResolvedValue(collectionItem);
     await itemService.updateResult("item", {
       result: RouteSheetItemResult.COMPLETED,
       collectedAmount: 25,
     }, user);
     expect(payments.registerFromCollection).toHaveBeenCalledWith(
       expect.objectContaining({ installmentId: "installment-2", amount: 25 }),
+      transactionManager,
+    );
+    expect(items.updateResult).toHaveBeenCalledWith(
+      "item",
+      RouteSheetItemResult.COMPLETED,
+      25,
+      undefined,
+      undefined,
+      undefined,
+      transactionManager,
+    );
+  });
+
+  it("retries an already completed installment collection without updating the visit twice", async () => {
+    const completedItem = {
+      ...item,
+      itemType: RouteSheetItemType.INSTALLMENT,
+      installmentId: "installment-2",
+      result: RouteSheetItemResult.COMPLETED,
+    };
+    items.findById.mockReset().mockResolvedValue({
+      ...completedItem,
+      result: RouteSheetItemResult.PENDING,
+    });
+    items.findByIdForUpdate.mockResolvedValue(completedItem);
+
+    await itemService.updateResult("item", {
+        result: RouteSheetItemResult.COMPLETED,
+        collectedAmount: 25,
+      }, user);
+
+    expect(payments.registerFromCollection).toHaveBeenCalledWith(
+      expect.objectContaining({
+        routeSheetItemId: "item",
+        installmentId: "installment-2",
+        amount: 25,
+      }),
+      transactionManager,
+    );
+    expect(items.updateResult).not.toHaveBeenCalled();
+  });
+
+  it("records a failed installment visit and its result in the same transaction", async () => {
+    const collectionItem = {
+      ...item,
+      itemType: RouteSheetItemType.INSTALLMENT,
+      installmentId: "installment-2",
+    };
+    items.findById.mockReset().mockResolvedValue(collectionItem);
+    items.findByIdForUpdate.mockResolvedValue(collectionItem);
+
+    await itemService.updateResult("item", {
+      result: RouteSheetItemResult.FAILED,
+      failedVisitReason: FailedVisitReason.WRONG_ADDRESS,
+    }, user);
+
+    expect(failedVisits.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        routeSheetItemId: "item",
+        installmentId: "installment-2",
+      }),
+      transactionManager,
+    );
+    expect(items.updateResult).toHaveBeenCalledWith(
+      "item",
+      RouteSheetItemResult.FAILED,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      transactionManager,
     );
   });
 

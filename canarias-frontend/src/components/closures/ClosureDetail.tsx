@@ -168,7 +168,9 @@ export function ClosureDetail({
             </div>
 
             <div className="rounded-2xl border border-white/10 bg-white/5 p-5">
-              <p className="text-sm text-white/50">Esperado por el sistema</p>
+              <p className="text-sm text-white/50">
+                Esperado por el sistema (incluye recargos)
+              </p>
 
               <p className="mt-2 text-xl font-bold text-white">
                 $ {reconciliation.systemCalculated.toLocaleString()}

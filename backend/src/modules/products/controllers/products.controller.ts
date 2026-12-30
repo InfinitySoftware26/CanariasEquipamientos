@@ -128,17 +128,9 @@ export class ProductsController {
   }
 
   @Get(":id")
-  @Roles(
-    StaffRole.ADMIN,
-    StaffRole.MANAGER,
-    StaffRole.SUPER_ADMIN,
-    StaffRole.SELLER,
-  )
+  @Roles(StaffRole.ADMIN, StaffRole.MANAGER, StaffRole.SUPER_ADMIN)
   @ApiOperation({ summary: "Obtener producto por ID" })
-  findOne(
-    @Param("id", ParseUUIDPipe) id: string,
-    @CurrentUser() user: JwtPayload,
-  ) {
+  findOne(@Param("id", ParseUUIDPipe) id: string, @CurrentUser() user: JwtPayload) {
     return this.productsService.findById(id, user.societyId);
   }
 

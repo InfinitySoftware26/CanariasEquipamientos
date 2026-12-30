@@ -24,11 +24,7 @@ import { DailyClosure } from "../entities/daily-closure.entity";
 
 import { DailyClosureStatus } from "../../../common/enums/daily-closure-status.enum";
 
-import { RouteSheetItemResult } from "../../../common/enums/route-sheet-item-result.enum";
-
 import { RouteSheet } from "../../route-sheets/entities/route-sheet.entity";
-
-import { RouteSheetItem } from "../../route-sheets/entities/route-sheet-item.entity";
 
 import { JwtPayload } from "../../auth/interfaces/jwt-payload.interface";
 
@@ -54,9 +50,6 @@ export class ClosuresService {
 
     @InjectRepository(RouteSheet)
     private readonly routeSheetRepo: Repository<RouteSheet>,
-
-    @InjectRepository(RouteSheetItem)
-    private readonly routeSheetItemRepo: Repository<RouteSheetItem>,
 
     private readonly staffService: StaffService,
 
@@ -188,6 +181,8 @@ export class ClosuresService {
       where: {
         staffId: closure.staffId,
 
+        societyId: closure.societyId,
+
         routeDate: closure.closingDate,
       },
     });
@@ -199,43 +194,18 @@ export class ClosuresService {
     let systemCalculated = 0;
 
     if (routeSheetIds.length > 0) {
-      const items = await this.routeSheetItemRepo
-        .createQueryBuilder("item")
-
-        .where("item.route_sheet_id IN (:...routeSheetIds)", {
-          routeSheetIds,
-        })
-
-        /**
-         * IMPORTANTE:
-         *
-         * NO filtramos por item_type.
-         *
-         * Antes se tomaban solamente:
-         *
-         * INSTALLMENT
-         *
-         * Eso dejaba afuera:
-         *
-         * DELIVERY + cuota 1
-         *
-         * Ahora todo item COMPLETED que tenga
-         * collectedAmount forma parte de la
-         * recaudación del cobrador.
-         */
-        .andWhere("item.result = :result", {
-          result: RouteSheetItemResult.COMPLETED,
-        })
-
-        .andWhere("item.collected_amount IS NOT NULL")
-
-        .andWhere("item.collected_amount > 0")
-
-        .getMany();
-
-      systemCalculated = items.reduce(
-        (sum, item) => sum + Number(item.collectedAmount ?? 0),
-        0,
+      const totals = await this.dataSource.query(
+        `
+          SELECT COALESCE(SUM(payment.total_received), 0) AS total_received
+          FROM public."PAYMENTS" payment
+          INNER JOIN public."ROUTE_SHEET_ITEMS" item
+            ON payment.route_sheet_item_id = item.item_id
+          WHERE item.route_sheet_id = ANY($1::uuid[])
+        `,
+        [routeSheetIds],
+      );
+      systemCalculated = this.roundMoney(
+        Number(totals[0]?.total_received ?? 0),
       );
     }
 
@@ -243,9 +213,9 @@ export class ClosuresService {
     // COMPARAR DECLARADO VS SISTEMA
     // ==========================================================
 
-    const declared = Number(closure.totalCollected);
+    const declared = this.roundMoney(Number(closure.totalCollected));
 
-    const difference = declared - systemCalculated;
+    const difference = this.roundMoney(declared - systemCalculated);
 
     return {
       declared,
@@ -254,6 +224,10 @@ export class ClosuresService {
 
       difference,
     };
+  }
+
+  private roundMoney(amount: number): number {
+    return Math.round((amount + Number.EPSILON) * 100) / 100;
   }
 
   // ============================================================

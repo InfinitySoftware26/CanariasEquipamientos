@@ -66,9 +66,13 @@ describe("ProductsRepository price updates", () => {
     productRepository.save.mockImplementation(async (updated) => updated);
     historyRepository.save.mockResolvedValue(undefined);
 
-    await repository.update("product", { price: 125 }, "staff");
+    await repository.update("product", "society", { price: 125 }, "staff");
 
     expect(dataSource.transaction).toHaveBeenCalledTimes(1);
+    expect(productRepository.findOne).toHaveBeenCalledWith({
+      where: { productId: "product", societyId: "society" },
+      lock: { mode: "pessimistic_write" },
+    });
     expect(historyRepository.save).toHaveBeenCalledWith(
       expect.objectContaining({
         productId: "product",

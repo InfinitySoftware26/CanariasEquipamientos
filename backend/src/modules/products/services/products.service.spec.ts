@@ -1,5 +1,13 @@
-import { BadRequestException, NotFoundException } from "@nestjs/common";
+import "reflect-metadata";
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+} from "@nestjs/common";
+import { ROLES_KEY } from "../../../common/decorators/roles.decorator";
+import { StaffRole } from "../../../common/enums/staff-role.enum";
 import { Product } from "../entities/product.entity";
+import { ProductsController } from "../controllers/products.controller";
 import { IProductsRepository } from "../interfaces/products-repository.interface";
 import { ISuppliersRepository } from "../../suppliers/interfaces/suppliers-repository.interface";
 import { SuppliersService } from "../../suppliers/services/suppliers.service";
@@ -33,6 +41,22 @@ describe("ProductsService supplier and society scope", () => {
     service = new ProductsService(productsRepo, suppliersService);
   });
 
+  it("requires a society before product reads or writes", async () => {
+    expect(() => service.findAll("")).toThrow(ForbiddenException);
+    await expect(
+      service.create(
+        { name: "TV", brand: "Marca", model: "Modelo", price: 100 },
+        "",
+      ),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(service.findById("product", "")).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    expect(productsRepo.findAll).not.toHaveBeenCalled();
+    expect(productsRepo.findById).not.toHaveBeenCalled();
+    expect(productsRepo.create).not.toHaveBeenCalled();
+  });
+
   it("rejects a supplier that is not available in the active society", async () => {
     suppliersRepo.findBySociety.mockResolvedValue([]);
 
@@ -51,26 +75,12 @@ describe("ProductsService supplier and society scope", () => {
     expect(productsRepo.create).not.toHaveBeenCalled();
   });
 
-  it("does not return products belonging to another society", async () => {
-    productsRepo.findById.mockResolvedValue(
-      Object.assign(new Product(), {
-        productId: "product",
-        societyId: "other-society",
-      }),
-    );
-
-    await expect(service.findById("product", "society")).rejects.toBeInstanceOf(
-      NotFoundException,
-    );
-  });
-
   it("allows products without an associated supplier", async () => {
     productsRepo.create.mockResolvedValue(
       Object.assign(new Product(), {
         productId: "product",
         societyId: "society",
         supplierId: null,
-        isReturned: false,
       }),
     );
 
@@ -80,14 +90,25 @@ describe("ProductsService supplier and society scope", () => {
         brand: "Marca",
         model: "Modelo",
         price: 100,
-        isReturned: false,
       },
       "society",
     );
 
     expect(suppliersRepo.findBySociety).not.toHaveBeenCalled();
     expect(productsRepo.create).toHaveBeenCalledWith(
-      expect.objectContaining({ societyId: "society", isReturned: false }),
+      expect.objectContaining({ societyId: "society" }),
+    );
+  });
+
+  it("scopes product reads and hides products from other societies", async () => {
+    productsRepo.findById.mockResolvedValue(null);
+
+    await expect(
+      service.findById("other-product", "society"),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    expect(productsRepo.findById).toHaveBeenCalledWith(
+      "other-product",
+      "society",
     );
   });
 
@@ -99,13 +120,23 @@ describe("ProductsService supplier and society scope", () => {
       }),
     );
     productsRepo.update.mockResolvedValue(
-      Object.assign(new Product(), { productId: "product", price: 150 }),
+      Object.assign(new Product(), {
+        productId: "product",
+        societyId: "society",
+        price: 150,
+      }),
     );
 
-    await service.update("product", { price: 150 }, "society", "staff");
+    await service.update(
+      "product",
+      { price: 150 },
+      "society",
+      "staff",
+    );
 
     expect(productsRepo.update).toHaveBeenCalledWith(
       "product",
+      "society",
       { price: 150 },
       "staff",
     );
@@ -114,11 +145,7 @@ describe("ProductsService supplier and society scope", () => {
   it("applies bulk price changes only within the active society", async () => {
     productsRepo.bulkIncreasePrices.mockResolvedValue({ updatedCount: 2 });
 
-    await service.bulkIncreasePrices(
-      { percentage: 10 },
-      "society",
-      "staff",
-    );
+    await service.bulkIncreasePrices({ percentage: 10 }, "society", "staff");
 
     expect(productsRepo.bulkIncreasePrices).toHaveBeenCalledWith(
       "society",
@@ -130,33 +157,28 @@ describe("ProductsService supplier and society scope", () => {
   });
 
   it("scopes price history through the product's society", async () => {
-    productsRepo.findById.mockResolvedValue(
-      Object.assign(new Product(), {
-        productId: "product",
-        societyId: "other-society",
-      }),
-    );
+    productsRepo.findById.mockResolvedValue(null);
 
     await expect(
-      service.findPriceHistory("product", "society"),
+      service.findPriceHistory("other-product", "society"),
     ).rejects.toBeInstanceOf(NotFoundException);
     expect(productsRepo.findPriceHistory).not.toHaveBeenCalled();
   });
 
-  it("returns paginated product sales history only after society validation", async () => {
+  it("returns paginated sales history only after society validation", async () => {
     productsRepo.findById.mockResolvedValue(
       Object.assign(new Product(), {
         productId: "product",
         societyId: "society",
       }),
     );
-    productsRepo.findSalesHistory.mockResolvedValue({
-      items: [],
-      total: 0,
-    });
+    productsRepo.findSalesHistory.mockResolvedValue({ items: [], total: 0 });
 
     await expect(
-      service.findSalesHistory("product", "society", { page: 2, limit: 5 }),
+      service.findSalesHistory("product", "society", {
+        page: 2,
+        limit: 5,
+      }),
     ).resolves.toEqual({ items: [], total: 0, page: 2, limit: 5 });
     expect(productsRepo.findSalesHistory).toHaveBeenCalledWith(
       "product",
@@ -173,5 +195,25 @@ describe("ProductsService supplier and society scope", () => {
       }),
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(productsRepo.findTopSellingProducts).not.toHaveBeenCalled();
+  });
+
+  it("keeps product listing available to sellers but restricts management", () => {
+    expect(
+      Reflect.getMetadata(ROLES_KEY, ProductsController.prototype.findAll),
+    ).toContain(StaffRole.SELLER);
+    for (const method of ["findOne", "create", "update", "deactivate"] as const) {
+      expect(
+        Reflect.getMetadata(ROLES_KEY, ProductsController.prototype[method]),
+      ).toEqual(
+        expect.arrayContaining([
+          StaffRole.ADMIN,
+          StaffRole.MANAGER,
+          StaffRole.SUPER_ADMIN,
+        ]),
+      );
+      expect(
+        Reflect.getMetadata(ROLES_KEY, ProductsController.prototype[method]),
+      ).not.toContain(StaffRole.SELLER);
+    }
   });
 });

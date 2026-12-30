@@ -4,6 +4,7 @@ import { FailedVisit } from '../entities/failed-visit.entity';
 import { CreateFailedVisitDto } from '../dto/create-failed-visit.dto';
 import { FailedVisitReason } from '../../../common/enums/failed-visit-reason.enum';
 import { JwtPayload } from '../../auth/interfaces/jwt-payload.interface';
+import { EntityManager } from 'typeorm';
 
 export interface RecordFailedVisitParams {
   routeSheetItemId: string;
@@ -53,19 +54,28 @@ export class FailedVisitsService {
    * registra la visita fallida llevando la cuenta de intentos por ítem, análogo a
    * DeliveryAttempt para entregas.
    */
-  async record(params: RecordFailedVisitParams): Promise<FailedVisit> {
-    const attemptCount = await this.failedVisitsRepo.countByRouteSheetItem(params.routeSheetItemId);
+  async record(
+    params: RecordFailedVisitParams,
+    manager?: EntityManager,
+  ): Promise<FailedVisit> {
+    const attemptCount = await this.failedVisitsRepo.countByRouteSheetItem(
+      params.routeSheetItemId,
+      manager,
+    );
 
-    return this.failedVisitsRepo.create({
-      routeSheetItemId: params.routeSheetItemId,
-      clientId: params.clientId,
-      installmentId: params.installmentId,
-      staffId: params.staffId,
-      societyId: params.societyId,
-      reason: params.reason ?? FailedVisitReason.OTHER,
-      notes: params.notes,
-      attemptNumber: attemptCount + 1,
-    });
+    return this.failedVisitsRepo.create(
+      {
+        routeSheetItemId: params.routeSheetItemId,
+        clientId: params.clientId,
+        installmentId: params.installmentId,
+        staffId: params.staffId,
+        societyId: params.societyId,
+        reason: params.reason ?? FailedVisitReason.OTHER,
+        notes: params.notes,
+        attemptNumber: attemptCount + 1,
+      },
+      manager,
+    );
   }
 
   async reschedule(id: string, rescheduledDate: string): Promise<void> {

@@ -20,7 +20,7 @@ export default function SellerDashboard() {
 
   const router = useRouter();
 
-  const { kpis, pipeline, alerts, loading, error, refresh } =
+  const { kpis, pipeline, loading, error, refresh } =
     useSellerDashboard();
 
   if (loading) {
@@ -60,9 +60,7 @@ export default function SellerDashboard() {
 
       <DashboardHero
         title={`Buen día ${user?.name ?? "Usuario"} 👋`}
-        subtitle="
-Este es tu resumen comercial. Revisá tus ventas pendientes y continuá tu gestión.
-"
+        subtitle="Este es tu resumen comercial. Revisá tus ventas en seguimiento y continuá tu gestión."
         action={
           <button
             onClick={() => router.push("/sales/preload")}
@@ -84,7 +82,7 @@ hover:scale-105
       {/* KPIS */}
 
       <section className="space-y-4">
-        <h2 className="text-lg font-semibold text-white">Resumen del día</h2>
+        <h2 className="text-lg font-semibold text-white">Tu actividad</h2>
 
         <div
           className="
@@ -97,9 +95,15 @@ xl:grid-cols-4
         >
           <KpiCard title="Ventas realizadas" value={kpis.salesToday} />
 
-          <KpiCard title="Ventas cerradas" value={kpis.approvedSales} />
+          <KpiCard
+            title="Ventas cerradas (total)"
+            value={kpis.approvedSales}
+          />
 
-          <KpiCard title="Ventas pendientes" value={kpis.pendingClients} />
+          <KpiCard
+            title="Ventas en seguimiento"
+            value={kpis.pendingSales}
+          />
 
           <KpiCard
             title="Comisión mensual"
@@ -135,43 +139,6 @@ lg:grid-cols-5
         </div>
       </section>
 
-      {/* ALERTAS */}
-
-      <section className="space-y-3">
-        <h2 className="text-lg font-semibold text-white">Alertas</h2>
-
-        {alerts.length === 0 ? (
-          <div
-            className="
-rounded-2xl
-border
-border-white/10
-bg-white/5
-p-5
-text-white/50
-"
-          >
-            No tenés alertas pendientes
-          </div>
-        ) : (
-          alerts.map((alert, index) => (
-            <div
-              key={index}
-              className="
-rounded-2xl
-border
-border-amber-500/20
-bg-amber-500/10
-p-4
-text-amber-300
-"
-            >
-              ⚠ {alert}
-            </div>
-          ))
-        )}
-      </section>
-
       {/* QUICK ACTIONS */}
 
       <section className="space-y-4">
@@ -181,7 +148,8 @@ text-amber-300
           className="
 grid
 gap-4
-md:grid-cols-3
+md:grid-cols-2
+xl:grid-cols-4
 "
         >
           <QuickActionCard
@@ -203,6 +171,13 @@ md:grid-cols-3
             description="Ver seguimiento"
             icon={<DollarSign size={22} />}
             onClick={() => router.push("/sales/my")}
+          />
+
+          <QuickActionCard
+            title="Mis comisiones"
+            description="Consultar comisiones del mes"
+            icon={<DollarSign size={22} />}
+            onClick={() => router.push("/dashboard/seller/commissions")}
           />
         </div>
       </section>

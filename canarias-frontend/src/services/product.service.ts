@@ -1,7 +1,8 @@
 import { useAuthStore } from "@/store/auth.store";
-import { apiFetch } from "./apiFetch.service";
-import { getSuppliers } from "@/services/suppliers/suppliers.service";
 import { Supplier } from "@/types/suppliers/supplier.types";
+import { Product } from "@/types/products/product.types";
+import { getSuppliers } from "@/services/suppliers/suppliers.service";
+import { apiFetch } from "./apiFetch.service";
 
 export interface ProductRecord {
   productId: string;
@@ -82,10 +83,9 @@ export interface ProductSalesFilters {
 }
 
 export type { Supplier };
-
 export { getSuppliers };
 
-function authHeaders(json = false) {
+function authHeaders(json = false): HeadersInit {
   const token = useAuthStore.getState().accessToken;
   if (!token) {
     throw new Error("No hay token de autenticación");
@@ -97,18 +97,29 @@ function authHeaders(json = false) {
   };
 }
 
-async function getErrorMessage(response: Response, fallback: string) {
+async function getErrorMessage(
+  response: Response,
+  fallback: string,
+): Promise<string> {
   const text = await response.text();
   if (!text) return fallback;
 
   try {
-    const body = JSON.parse(text);
-    return Array.isArray(body.message)
-      ? body.message.join(", ")
-      : (body.message ?? fallback);
+    const body: unknown = JSON.parse(text);
+    if (body && typeof body === "object" && "message" in body) {
+      const message = body.message;
+      if (typeof message === "string") return message;
+      if (
+        Array.isArray(message) &&
+        message.every((item) => typeof item === "string")
+      ) {
+        return message.join(", ");
+      }
+    }
   } catch {
     return fallback;
   }
+  return fallback;
 }
 
 async function parseResponse<T>(response: Response): Promise<T> {
@@ -118,18 +129,29 @@ async function parseResponse<T>(response: Response): Promise<T> {
 }
 
 export async function getProducts(): Promise<ProductRecord[]> {
-  const res = await apiFetch("/products", { headers: authHeaders() });
-
-  if (!res.ok) {
+  const response = await apiFetch("/products", { headers: authHeaders() });
+  if (!response.ok) {
     throw new Error(
-      await getErrorMessage(res, "Error obteniendo productos."),
+      await getErrorMessage(response, "Error obteniendo productos."),
     );
   }
 
   const data = await parseResponse<ProductRecord[] | { data?: ProductRecord[] }>(
-    res,
+    response,
   );
   return Array.isArray(data) ? data : (data.data ?? []);
+}
+
+export async function getProduct(productId: string): Promise<Product> {
+  const response = await apiFetch(`/products/${productId}`, {
+    headers: authHeaders(),
+  });
+  if (!response.ok) {
+    throw new Error(
+      await getErrorMessage(response, "No se pudo cargar el producto."),
+    );
+  }
+  return parseResponse<Product>(response);
 }
 
 export async function createProduct(
@@ -141,7 +163,9 @@ export async function createProduct(
     body: JSON.stringify(payload),
   });
   if (!response.ok) {
-    throw new Error(await getErrorMessage(response, "No se pudo crear el producto."));
+    throw new Error(
+      await getErrorMessage(response, "No se pudo crear el producto."),
+    );
   }
   return parseResponse<ProductRecord>(response);
 }
@@ -156,7 +180,9 @@ export async function updateProduct(
     body: JSON.stringify(payload),
   });
   if (!response.ok) {
-    throw new Error(await getErrorMessage(response, "No se pudo actualizar el producto."));
+    throw new Error(
+      await getErrorMessage(response, "No se pudo actualizar el producto."),
+    );
   }
   return parseResponse<ProductRecord>(response);
 }
@@ -167,20 +193,24 @@ export async function deactivateProduct(productId: string): Promise<void> {
     headers: authHeaders(),
   });
   if (!response.ok) {
-    throw new Error(await getErrorMessage(response, "No se pudo desactivar el producto."));
+    throw new Error(
+      await getErrorMessage(response, "No se pudo desactivar el producto."),
+    );
   }
 }
 
 export async function getProductPriceHistory(
   productId: string,
 ): Promise<ProductPriceHistoryRecord[]> {
-  const response = await apiFetch(
-    `/products/${productId}/price-history`,
-    { headers: authHeaders() },
-  );
+  const response = await apiFetch(`/products/${productId}/price-history`, {
+    headers: authHeaders(),
+  });
   if (!response.ok) {
     throw new Error(
-      await getErrorMessage(response, "No se pudo cargar el historial de precios."),
+      await getErrorMessage(
+        response,
+        "No se pudo cargar el historial de precios.",
+      ),
     );
   }
   return parseResponse<ProductPriceHistoryRecord[]>(response);
@@ -196,13 +226,16 @@ export async function bulkIncreasePrices(
   });
   if (!response.ok) {
     throw new Error(
-      await getErrorMessage(response, "No se pudieron actualizar los precios."),
+      await getErrorMessage(
+        response,
+        "No se pudieron actualizar los precios.",
+      ),
     );
   }
   return parseResponse<BulkIncreasePricesResult>(response);
 }
 
-function salesQuery(filters: ProductSalesFilters) {
+function salesQuery(filters: ProductSalesFilters): string {
   const query = new URLSearchParams();
   if (filters.from) query.set("from", filters.from);
   if (filters.to) query.set("to", filters.to);
@@ -222,7 +255,10 @@ export async function getProductSalesHistory(
   );
   if (!response.ok) {
     throw new Error(
-      await getErrorMessage(response, "No se pudo cargar el historial de ventas."),
+      await getErrorMessage(
+        response,
+        "No se pudo cargar el historial de ventas.",
+      ),
     );
   }
   return parseResponse<ProductSalesHistoryResult>(response);
@@ -259,7 +295,10 @@ export async function getTopSellingProducts(
   );
   if (!response.ok) {
     throw new Error(
-      await getErrorMessage(response, "No se pudo cargar el ranking de productos."),
+      await getErrorMessage(
+        response,
+        "No se pudo cargar el ranking de productos.",
+      ),
     );
   }
   return parseResponse<TopSellingProduct[]>(response);

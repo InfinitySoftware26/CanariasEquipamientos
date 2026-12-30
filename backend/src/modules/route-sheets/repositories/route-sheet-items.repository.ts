@@ -2,7 +2,7 @@ import { Injectable } from "@nestjs/common";
 
 import { InjectRepository } from "@nestjs/typeorm";
 
-import { Repository } from "typeorm";
+import { EntityManager, Repository } from "typeorm";
 
 import { RouteSheetItem } from "../entities/route-sheet-item.entity";
 
@@ -64,6 +64,16 @@ export class RouteSheetItemsRepository implements IRouteSheetItemsRepository {
       where: {
         itemId: id,
       },
+    });
+  }
+
+  findByIdForUpdate(
+    id: string,
+    manager: EntityManager,
+  ): Promise<RouteSheetItem | null> {
+    return manager.getRepository(RouteSheetItem).findOne({
+      where: { itemId: id },
+      lock: { mode: "pessimistic_write" },
     });
   }
 
@@ -194,6 +204,7 @@ export class RouteSheetItemsRepository implements IRouteSheetItemsRepository {
     notes?: string,
     productDelivered?: boolean,
     paymentReceived?: boolean,
+    manager?: EntityManager,
   ): Promise<void> {
     const updates: Partial<RouteSheetItem> = {
       result,
@@ -237,7 +248,8 @@ export class RouteSheetItemsRepository implements IRouteSheetItemsRepository {
       updates.paymentReceived = paymentReceived;
     }
 
-    await this.repo.update(
+    const repo = manager ? manager.getRepository(RouteSheetItem) : this.repo;
+    await repo.update(
       {
         itemId: id,
       },

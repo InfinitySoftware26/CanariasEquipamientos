@@ -9,6 +9,7 @@ import {
   getMyRouteSheets,
   getRouteSheetById,
 } from "@/services/route-sheets/routeSheets.service";
+import { RouteSheet } from "@/types/rotue-sheets/routeSheets.types";
 
 function getLocalDate() {
   const now = new Date();
@@ -22,7 +23,7 @@ function getLocalDate() {
 export function useCollectorDashboard(sales: Sale[]) {
   const [collectedToday, setCollectedToday] = useState(0);
   const [failedVisits, setFailedVisits] = useState(0);
-  const [todayRouteCount, setTodayRouteCount] = useState(0);
+  const [todayRoutes, setTodayRoutes] = useState<RouteSheet[]>([]);
   const [closureStatus, setClosureStatus] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -60,7 +61,7 @@ export function useCollectorDashboard(sales: Sale[]) {
           0,
         ),
       );
-      setTodayRouteCount(todayRoutes.length);
+      setTodayRoutes(todayRoutes);
       setClosureStatus(closures[0]?.status ?? null);
     } catch (loadError) {
       setError(
@@ -99,15 +100,15 @@ export function useCollectorDashboard(sales: Sale[]) {
       failedVisits,
       dailyClosure: closureStatus !== null,
       closureStatus,
-      routeAssigned: todayRouteCount > 0,
-      todayRouteCount,
+      routeAssigned: todayRoutes.length > 0,
+      todayRouteCount: todayRoutes.length,
     };
   }, [
     sales,
+    todayRoutes,
     collectedToday,
     failedVisits,
     closureStatus,
-    todayRouteCount,
   ]);
 
   const alerts = useMemo(() => {
@@ -137,5 +138,5 @@ export function useCollectorDashboard(sales: Sale[]) {
     return result;
   }, [stats]);
 
-  return { stats, alerts, loading, error, refresh };
+  return { stats, alerts, loading, error, refresh, todayRoutes };
 }
