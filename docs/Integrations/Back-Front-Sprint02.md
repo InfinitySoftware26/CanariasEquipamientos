@@ -653,10 +653,15 @@ Crea un nuevo empleado. Lo vincula automáticamente a la sociedad de la sesión 
 ### POST /staff/super-admin
 Crea otro SUPER_ADMIN. Rol: SUPER_ADMIN exclusivamente.
 
-**Body** → mismo que POST /staff más `societyId` opcional.
+**Body** → campos comerciales y contraseña de POST /staff, sin `role`;
+`societyId` es opcional y debe coincidir con la sociedad activa del creador.
+Si se omite, se usa la sociedad activa de su sesión; sin contexto válido se
+rechaza el alta. El nuevo SUPER_ADMIN se vincula a todas las sociedades
+existentes y conserva esa sociedad como principal.
 
 ### PATCH /staff/:id
 Actualiza datos del empleado. Roles: el propio usuario para datos personales; MANAGER/SUPER_ADMIN para rol e isActive.
+Solo SUPER_ADMIN puede asignar el rol SUPER_ADMIN a otro empleado.
 
 **Body** (todos opcionales)
 ```json

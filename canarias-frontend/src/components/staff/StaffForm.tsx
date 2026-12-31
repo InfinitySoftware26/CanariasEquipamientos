@@ -19,6 +19,7 @@ import { useAuthStore } from "@/store/auth.store";
 import { getCreatableRoles } from "@/permissions/staff.permissions";
 import { StaffValidationErrors } from "@/validators/staff.validator";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { StaffRole } from "@/types/auth.types";
 
 type StaffFormData = Pick<
   CreateStaffPayload,
@@ -58,7 +59,9 @@ export function StaffForm<T extends StaffFormData>({
 }: StaffFormProps<T>) {
   const { activeRole } = useAuthStore();
 
-  const availableRoles = getCreatableRoles(activeRole);
+  const availableRoles = getCreatableRoles(activeRole).filter(
+    (role) => mode === "create" || role !== StaffRole.SUPER_ADMIN,
+  );
 
   const title = mode === "create" ? "Nuevo empleado" : "Editar empleado";
 
@@ -141,6 +144,12 @@ export function StaffForm<T extends StaffFormData>({
             </SelectContent>
           </Select>
         </FormField>
+
+        {mode === "create" && errors.societyId && (
+          <p role="alert" className="rounded-lg bg-red-500/10 p-3 text-sm text-red-400">
+            {errors.societyId}
+          </p>
+        )}
 
         {error && (
           <p className="rounded-lg bg-red-500/10 p-3 text-sm text-red-400">

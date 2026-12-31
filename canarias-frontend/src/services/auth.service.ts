@@ -1,7 +1,7 @@
-import { LoginPayload } from "@/types/auth.types";
+import { LoginPayload, User } from "@/types/auth.types";
 import { apiFetch } from "./apiFetch.service";
 
-export async function loginRequest(data: LoginPayload) {
+export async function loginRequest(data: LoginPayload): Promise<{ accessToken: string; user: User }> {
   const response = await apiFetch("/auth/login", {
     method: "POST",
     headers: {

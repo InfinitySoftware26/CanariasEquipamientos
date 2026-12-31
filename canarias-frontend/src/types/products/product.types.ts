@@ -15,6 +15,7 @@ export interface Product {
   price: number | string;
   costPrice: number | string | null;
   societyId: string;
+  supplierId: string | null;
   status: "active" | "inactive";
   createdAt: string;
   updatedAt: string;
@@ -28,4 +29,5 @@ export interface CreateProductPayload {
   description?: string;
   price: number;
   costPrice?: number;
+  supplierId?: string | null;
 }

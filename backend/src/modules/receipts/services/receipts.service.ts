@@ -1,4 +1,4 @@
-import { Injectable, Inject, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, Inject, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { IReceiptsRepository, RECEIPTS_REPOSITORY } from '../interfaces/receipts-repository.interface';
 import { Receipt } from '../entities/receipt.entity';
 import { CreateReceiptDto } from '../dto/create-receipt.dto';
@@ -17,8 +17,9 @@ export class ReceiptsService {
     private readonly dataSource: DataSource,
   ) {}
 
-  async findById(id: string): Promise<Receipt> {
-    const receipt = await this.receiptsRepo.findById(id);
+  async findById(id: string, societyId: string): Promise<Receipt> {
+    if (!societyId) throw new ForbiddenException('Seleccioná una sociedad');
+    const receipt = await this.receiptsRepo.findById(id, societyId);
     if (!receipt) throw new NotFoundException(`Recibo ${id} no encontrado`);
     return receipt;
   }
@@ -109,8 +110,8 @@ export class ReceiptsService {
     });
   }
 
-  async generatePdf(id: string): Promise<Buffer> {
-    const receipt = await this.findById(id);
+  async generatePdf(id: string, societyId: string): Promise<Buffer> {
+    const receipt = await this.findById(id, societyId);
     return buildReceiptPdf(receipt);
   }
 }

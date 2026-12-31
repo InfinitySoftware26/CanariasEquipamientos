@@ -7,6 +7,7 @@ import {
 import { ROLES_KEY } from "../../../common/decorators/roles.decorator";
 import { StaffRole } from "../../../common/enums/staff-role.enum";
 import { Product } from "../entities/product.entity";
+import { Supplier } from "../../suppliers/entities/supplier.entity";
 import { ProductsController } from "../controllers/products.controller";
 import { IProductsRepository } from "../interfaces/products-repository.interface";
 import { ISuppliersRepository } from "../../suppliers/interfaces/suppliers-repository.interface";
@@ -73,6 +74,73 @@ describe("ProductsService supplier and society scope", () => {
       ),
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(productsRepo.create).not.toHaveBeenCalled();
+  });
+
+  it("only permits active suppliers for new associations", async () => {
+    const inactive = Object.assign(new Supplier(), {
+      supplierId: "inactive",
+      societyId: "society",
+      active: false,
+    });
+    suppliersRepo.findBySociety.mockImplementation(async (_societyId, activeOnly) =>
+      activeOnly ? [] : [inactive],
+    );
+    const dto = {
+      name: "TV",
+      brand: "Marca",
+      model: "Modelo",
+      price: 100,
+      supplierId: "inactive",
+    };
+    await expect(service.create(dto, "society")).rejects.toBeInstanceOf(BadRequestException);
+    expect(suppliersRepo.findBySociety).toHaveBeenCalledWith("society", true);
+    expect(productsRepo.create).not.toHaveBeenCalled();
+
+    productsRepo.findById.mockResolvedValue(Object.assign(new Product(), {
+      productId: "product",
+      societyId: "society",
+      supplierId: "other",
+    }));
+    await expect(service.update("product", { supplierId: "inactive" }, "society", "staff"))
+      .rejects.toBeInstanceOf(BadRequestException);
+    expect(productsRepo.update).not.toHaveBeenCalled();
+  });
+
+  it("preserves an existing inactive supplier when editing other data", async () => {
+    productsRepo.findById.mockResolvedValue(Object.assign(new Product(), {
+      productId: "product",
+      societyId: "society",
+      supplierId: "inactive",
+    }));
+    suppliersRepo.findBySociety.mockResolvedValue([Object.assign(new Supplier(), {
+      supplierId: "inactive",
+      societyId: "society",
+      active: false,
+    })]);
+    productsRepo.update.mockResolvedValue(Object.assign(new Product(), {
+      productId: "product",
+      supplierId: "inactive",
+    }));
+
+    await service.update("product", { name: "Actualizado", supplierId: "inactive" }, "society", "staff");
+    expect(suppliersRepo.findBySociety).toHaveBeenCalledWith("society", false);
+    expect(productsRepo.update).toHaveBeenCalledWith(
+      "product", "society", { name: "Actualizado", supplierId: "inactive" }, "staff",
+    );
+  });
+
+  it("permits an active supplier belonging to the selected society", async () => {
+    suppliersRepo.findBySociety.mockResolvedValue([Object.assign(new Supplier(), {
+      supplierId: "active",
+      societyId: "society",
+      active: true,
+    })]);
+    productsRepo.create.mockResolvedValue(Object.assign(new Product(), { supplierId: "active" }));
+    await service.create({
+      name: "TV", brand: "Marca", model: "Modelo", price: 100, supplierId: "active",
+    }, "society");
+    expect(suppliersRepo.findBySociety).toHaveBeenCalledWith("society", true);
+    expect(productsRepo.create).toHaveBeenCalledWith(expect.objectContaining({ supplierId: "active", societyId: "society" }));
   });
 
   it("allows products without an associated supplier", async () => {

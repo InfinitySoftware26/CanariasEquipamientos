@@ -29,9 +29,10 @@ export class SuppliersController {
   }
 
   @Get(':id')
+  @Roles(StaffRole.ADMIN, StaffRole.MANAGER, StaffRole.SUPER_ADMIN)
   @ApiOperation({ summary: 'Detalle de proveedor' })
-  findOne(@Param('id', ParseUUIDPipe) id: string) {
-    return this.suppliersService.findById(id);
+  findOne(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: JwtPayload) {
+    return this.suppliersService.findByIdInSociety(id, user.societyId);
   }
 
   @Post()
@@ -45,15 +46,15 @@ export class SuppliersController {
   @Roles(StaffRole.ADMIN, StaffRole.MANAGER, StaffRole.SUPER_ADMIN)
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Editar proveedor' })
-  update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateSupplierDto) {
-    return this.suppliersService.update(id, dto);
+  update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateSupplierDto, @CurrentUser() user: JwtPayload) {
+    return this.suppliersService.update(id, dto, user.societyId);
   }
 
   @Delete(':id')
   @Roles(StaffRole.ADMIN, StaffRole.MANAGER, StaffRole.SUPER_ADMIN)
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Desactivar proveedor' })
-  deactivate(@Param('id', ParseUUIDPipe) id: string) {
-    return this.suppliersService.setActive(id, false);
+  deactivate(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: JwtPayload) {
+    return this.suppliersService.setActive(id, false, user.societyId);
   }
 }

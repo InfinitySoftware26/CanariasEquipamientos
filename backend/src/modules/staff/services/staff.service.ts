@@ -5,8 +5,11 @@ import {
   ConflictException,
   ForbiddenException,
   UnauthorizedException,
+  BadRequestException,
+  InternalServerErrorException,
 } from "@nestjs/common";
 import * as bcrypt from "bcrypt";
+import { DataSource, QueryFailedError } from "typeorm";
 import {
   IStaffRepository,
   STAFF_REPOSITORY,
@@ -46,6 +49,7 @@ export class StaffService {
     @Inject(STAFF_REPOSITORY)
     private readonly staffRepo: IStaffRepository,
     private readonly societiesService: SocietiesService,
+    private readonly dataSource: DataSource,
   ) {}
 
   // ─── QUERIES ──────────────────────────────────────────────────────────────
@@ -146,17 +150,53 @@ export class StaffService {
     this.assertCanCreateRole(currentUser.role, StaffRole.SUPER_ADMIN);
     await this.assertUniqueEmailAndDni(dto.email, dto.dni);
 
+    const primarySocietyId = dto.societyId ?? currentUser.societyId;
+    if (!primarySocietyId || !currentUser.societyId) {
+      throw new BadRequestException("Seleccioná una sociedad antes de crear un SUPER_ADMIN");
+    }
+    if (primarySocietyId !== currentUser.societyId) {
+      throw new ForbiddenException("La sociedad indicada debe ser la sociedad activa");
+    }
+
+    const [societies, hasSocietyAccess] = await Promise.all([
+      this.societiesService.findAll(),
+      this.societiesService.isStaffLinkedToSociety(currentUser.sub, primarySocietyId),
+    ]);
+    if (!societies.some((society) => society.societyId === primarySocietyId)) {
+      throw new BadRequestException("La sociedad activa no existe");
+    }
+    if (!hasSocietyAccess) {
+      throw new ForbiddenException("No tenés acceso a la sociedad activa");
+    }
+
     const passwordHash = await bcrypt.hash(dto.password, SALT_ROUNDS);
 
-    return this.staffRepo.create({
-      name: dto.name,
-      dni: dto.dni,
-      email: dto.email,
-      phone: dto.phone,
-      passwordHash,
-      role: StaffRole.SUPER_ADMIN,
-      primarySocietyId: dto.societyId ?? undefined,
-      isActive: true,
+    return this.dataSource.transaction(async (manager) => {
+      const qr = manager.queryRunner;
+      if (!qr) throw new InternalServerErrorException("No se pudo iniciar la transacción");
+      let staff: Staff;
+      try {
+        staff = await this.staffRepo.create({
+          name: dto.name,
+          dni: dto.dni,
+          email: dto.email,
+          phone: dto.phone,
+          passwordHash,
+          role: StaffRole.SUPER_ADMIN,
+          primarySocietyId,
+          isActive: true,
+        }, qr);
+      } catch (error) {
+        if (error instanceof QueryFailedError && error.driverError?.code === "23505") {
+          throw new ConflictException("El email o DNI ya está registrado");
+        }
+        throw error;
+      }
+
+      for (const society of societies) {
+        await this.societiesService.linkStaffToSociety(staff.staffId, society.societyId, qr);
+      }
+      return staff;
     });
   }
 
@@ -238,6 +278,15 @@ export class StaffService {
     const isSelf = currentUser.sub === targetId;
 
     const target = await this.findById(targetId);
+    if (
+      dto.role === StaffRole.SUPER_ADMIN &&
+      target.role !== StaffRole.SUPER_ADMIN &&
+      !isSuperAdmin
+    ) {
+      throw new ForbiddenException(
+        "Solo un SUPER_ADMIN puede asignar el rol SUPER_ADMIN",
+      );
+    }
     if (
       (dto.role !== undefined || dto.isActive !== undefined) &&
       !isSuperAdmin &&

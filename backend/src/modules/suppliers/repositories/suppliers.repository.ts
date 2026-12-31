@@ -12,8 +12,8 @@ export class SuppliersRepository implements ISuppliersRepository {
     return this.repo.save(this.repo.create(data));
   }
 
-  findById(id: string): Promise<Supplier | null> {
-    return this.repo.findOne({ where: { supplierId: id } });
+  findById(id: string, societyId?: string): Promise<Supplier | null> {
+    return this.repo.findOne({ where: { supplierId: id, ...(societyId ? { societyId } : {}) } });
   }
 
   findBySociety(societyId: string, activeOnly?: boolean): Promise<Supplier[]> {
@@ -23,11 +23,13 @@ export class SuppliersRepository implements ISuppliersRepository {
     });
   }
 
-  async update(id: string, data: Partial<Supplier>): Promise<void> {
-    await this.repo.update({ supplierId: id }, data);
+  async update(id: string, societyId: string, data: Partial<Supplier>): Promise<boolean> {
+    const result = await this.repo.update({ supplierId: id, societyId }, data);
+    return (result.affected ?? 0) > 0;
   }
 
-  async setActive(id: string, active: boolean): Promise<void> {
-    await this.repo.update({ supplierId: id }, { active });
+  async setActive(id: string, societyId: string, active: boolean): Promise<boolean> {
+    const result = await this.repo.update({ supplierId: id, societyId }, { active });
+    return (result.affected ?? 0) > 0;
   }
 }

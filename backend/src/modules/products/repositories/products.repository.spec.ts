@@ -3,6 +3,7 @@ import { Test } from "@nestjs/testing";
 import { getRepositoryToken } from "@nestjs/typeorm";
 import { DataSource } from "typeorm";
 import { Product } from "../entities/product.entity";
+import { Supplier } from "../../suppliers/entities/supplier.entity";
 import { ProductPriceHistory } from "../entities/product-price-history.entity";
 import { SaleProduct } from "../../sales/entities/sale-product.entity";
 import { ProductsRepository } from "./products.repository";
@@ -16,6 +17,7 @@ describe("ProductsRepository price updates", () => {
   };
   const productRepository = {
     findOne: jest.fn(),
+    create: jest.fn((record) => record),
     save: jest.fn(),
     createQueryBuilder: jest.fn(() => queryBuilder),
   };
@@ -26,9 +28,10 @@ describe("ProductsRepository price updates", () => {
   const saleProductRepository = {
     createQueryBuilder: jest.fn(),
   };
+  const supplierRepository = { findOne: jest.fn() };
   const manager = {
-    getRepository: jest.fn((entity: typeof Product | typeof ProductPriceHistory) =>
-      entity === Product ? productRepository : historyRepository,
+    getRepository: jest.fn((entity: typeof Product | typeof ProductPriceHistory | typeof Supplier) =>
+      entity === Product ? productRepository : entity === Supplier ? supplierRepository : historyRepository,
     ),
   };
   const dataSource = {
@@ -83,6 +86,91 @@ describe("ProductsRepository price updates", () => {
         changeType: "individual",
       }),
     );
+  });
+
+  it("updates the supplier without creating price or stock movements", async () => {
+    const product = Object.assign(new Product(), {
+      productId: "product",
+      societyId: "society",
+      supplierId: "previous",
+      price: 100,
+    });
+    productRepository.findOne.mockResolvedValue(product);
+    productRepository.save.mockImplementation(async (updated) => updated);
+    supplierRepository.findOne.mockResolvedValue({ supplierId: "new", active: true });
+
+    await repository.update("product", "society", { supplierId: "new" }, "staff");
+
+    expect(productRepository.save).toHaveBeenCalledWith(
+      expect.objectContaining({ supplierId: "new" }),
+    );
+    expect(supplierRepository.findOne).toHaveBeenCalledWith({
+      where: { supplierId: "new", societyId: "society", active: true },
+      lock: { mode: "pessimistic_read" },
+    });
+    expect(manager.getRepository).toHaveBeenCalledTimes(3);
+    expect(manager.getRepository).toHaveBeenCalledWith(Product);
+    expect(manager.getRepository).toHaveBeenCalledWith(ProductPriceHistory);
+    expect(manager.getRepository).toHaveBeenCalledWith(Supplier);
+    expect(historyRepository.save).not.toHaveBeenCalled();
+  });
+
+  it("rechaza la asociación si el proveedor se desactivó antes de guardar", async () => {
+    productRepository.findOne.mockResolvedValue(Object.assign(new Product(), {
+      productId: "product", societyId: "society", supplierId: "previous", price: 100,
+    }));
+    supplierRepository.findOne.mockResolvedValue(null);
+
+    await expect(repository.update("product", "society", { supplierId: "inactive" }, "staff"))
+      .rejects.toBeInstanceOf(BadRequestException);
+    expect(productRepository.save).not.toHaveBeenCalled();
+  });
+
+  it("conserva un proveedor inactivo que sigue asociado al producto bloqueado", async () => {
+    productRepository.findOne.mockResolvedValue(Object.assign(new Product(), {
+      productId: "product", societyId: "society", supplierId: "inactive", price: 100,
+    }));
+    productRepository.save.mockImplementation(async (updated) => updated);
+    supplierRepository.findOne.mockResolvedValue({ supplierId: "inactive", active: false });
+
+    await repository.update("product", "society", { name: "Actualizado", supplierId: "inactive" }, "staff");
+    expect(supplierRepository.findOne).toHaveBeenCalledWith({
+      where: { supplierId: "inactive", societyId: "society" },
+      lock: { mode: "pessimistic_read" },
+    });
+    expect(productRepository.save).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "Actualizado", supplierId: "inactive" }),
+    );
+  });
+
+  it("mantiene la asociación histórica al editar sin enviar supplierId", async () => {
+    productRepository.findOne.mockResolvedValue(Object.assign(new Product(), {
+      productId: "product", societyId: "society", supplierId: "inactive", price: 100,
+    }));
+    productRepository.save.mockImplementation(async (updated) => updated);
+    await repository.update("product", "society", { name: "Actualizado" }, "staff");
+    expect(productRepository.save).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "Actualizado", supplierId: "inactive" }),
+    );
+    expect(supplierRepository.findOne).not.toHaveBeenCalled();
+  });
+
+  it("bloquea un proveedor activo al crear un producto asociado", async () => {
+    supplierRepository.findOne.mockResolvedValue({ supplierId: "active", active: true });
+    productRepository.save.mockImplementation(async (created) => created);
+    await repository.create({ name: "TV", societyId: "society", supplierId: "active" });
+    expect(supplierRepository.findOne).toHaveBeenCalledWith({
+      where: { supplierId: "active", societyId: "society", active: true },
+      lock: { mode: "pessimistic_read" },
+    });
+    expect(productRepository.save).toHaveBeenCalledWith(expect.objectContaining({ supplierId: "active" }));
+  });
+
+  it("rechaza el alta si el proveedor se desactivó antes de guardar", async () => {
+    supplierRepository.findOne.mockResolvedValue(null);
+    await expect(repository.create({ name: "TV", societyId: "society", supplierId: "inactive" }))
+      .rejects.toBeInstanceOf(BadRequestException);
+    expect(productRepository.save).not.toHaveBeenCalled();
   });
 
   it("rounds bulk increases and does not change excluded returned products", async () => {

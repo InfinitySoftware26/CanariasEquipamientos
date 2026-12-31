@@ -1,17 +1,19 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { Pencil, Plus, Search, X } from "lucide-react";
 
 import {
   createSupplier,
   deactivateSupplier,
+  getSupplier,
   getSuppliers,
   updateSupplier,
 } from "@/services/suppliers/suppliers.service";
 import { Supplier, SupplierPayload } from "@/types/suppliers/supplier.types";
 import { StaffRole } from "@/types/auth.types";
 import { useAuthStore } from "@/store/auth.store";
+import { createSupplierListLoader } from "./supplier-list-loader";
 
 const EMPTY_FORM: SupplierPayload = { name: "" };
 const inputClass =
@@ -35,26 +37,34 @@ export default function SuppliersPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Supplier | null>(null);
   const [form, setForm] = useState<SupplierPayload>(EMPTY_FORM);
-
-  const loadSuppliers = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError("");
-      setSuppliers(await getSuppliers(!showInactive));
-    } catch (loadError) {
-      setError(
-        loadError instanceof Error
-          ? loadError.message
-          : "No se pudieron cargar los proveedores.",
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [showInactive]);
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const [detail, setDetail] = useState<Supplier | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState("");
+  const [supplierList] = useState(() =>
+    createSupplierListLoader(getSuppliers, { setSuppliers, setLoading, setError }),
+  );
 
   useEffect(() => {
-    void loadSuppliers();
-  }, [loadSuppliers]);
+    void supplierList.load();
+    return supplierList.invalidate;
+  }, [supplierList]);
+
+  useEffect(() => {
+    if (!detailId) return;
+    let active = true;
+    getSupplier(detailId)
+      .then((supplier) => {
+        if (active) setDetail(supplier);
+      })
+      .catch((loadError: unknown) => {
+        if (active) setDetailError(loadError instanceof Error ? loadError.message : "No se pudo cargar el proveedor.");
+      })
+      .finally(() => {
+        if (active) setDetailLoading(false);
+      });
+    return () => { active = false; };
+  }, [detailId]);
 
   const filteredSuppliers = useMemo(() => {
     const query = search.trim().toLocaleLowerCase();
@@ -77,6 +87,7 @@ export default function SuppliersPage() {
   }
 
   function startEdit(supplier: Supplier) {
+    setDetailId(null);
     setEditing(supplier);
     setForm({
       name: supplier.name,
@@ -91,11 +102,19 @@ export default function SuppliersPage() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setSaving(true);
     setError("");
-    const payload = Object.fromEntries(
-      Object.entries(form).map(([key, value]) => [key, value.trim()]),
-    ) as SupplierPayload;
+    const payload: SupplierPayload = {
+      name: form.name.trim(),
+      taxId: form.taxId?.trim(),
+      phone: form.phone?.trim(),
+      email: form.email?.trim(),
+      address: form.address?.trim(),
+    };
+    if (!payload.name) {
+      setError("Ingresá el nombre del proveedor.");
+      return;
+    }
+    setSaving(true);
 
     try {
       if (editing) {
@@ -106,7 +125,7 @@ export default function SuppliersPage() {
       setFormOpen(false);
       setEditing(null);
       setForm(EMPTY_FORM);
-      await loadSuppliers();
+      await supplierList.load();
     } catch (submitError) {
       setError(
         submitError instanceof Error
@@ -123,7 +142,8 @@ export default function SuppliersPage() {
     setError("");
     try {
       await deactivateSupplier(supplier.supplierId);
-      await loadSuppliers();
+      if (detailId === supplier.supplierId) setDetailId(null);
+      await supplierList.load();
     } catch (deactivateError) {
       setError(
         deactivateError instanceof Error
@@ -149,6 +169,29 @@ export default function SuppliersPage() {
           </button>
         )}
       </header>
+
+      {detailId && canManage && (
+        <section className="space-y-4 rounded-2xl border border-white/10 bg-[#101927] p-5">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-xl font-semibold text-white">Detalle del proveedor</h2>
+            <button type="button" onClick={() => setDetailId(null)} aria-label="Cerrar detalle" className="rounded-lg p-2 text-white/60 hover:bg-white/10 hover:text-white">
+              <X size={18} />
+            </button>
+          </div>
+          {detailLoading && <p className="text-white/60">Cargando proveedor...</p>}
+          {detailError && <p role="alert" className="text-red-300">{detailError}</p>}
+          {detail && (
+            <dl className="grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
+              <div><dt className="text-white/50">Nombre</dt><dd className="text-white">{detail.name}</dd></div>
+              <div><dt className="text-white/50">CUIT / identificación fiscal</dt><dd className="text-white">{detail.taxId || "No informado"}</dd></div>
+              <div><dt className="text-white/50">Teléfono</dt><dd className="text-white">{detail.phone || "No informado"}</dd></div>
+              <div><dt className="text-white/50">Correo electrónico</dt><dd className="text-white">{detail.email || "No informado"}</dd></div>
+              <div><dt className="text-white/50">Dirección</dt><dd className="text-white">{detail.address || "No informada"}</dd></div>
+              <div><dt className="text-white/50">Estado</dt><dd className="text-white">{detail.active ? "Activo" : "Inactivo"}</dd></div>
+            </dl>
+          )}
+        </section>
+      )}
 
       {formOpen && canManage && (
         <form
@@ -261,7 +304,11 @@ export default function SuppliersPage() {
             <input
               type="checkbox"
               checked={showInactive}
-              onChange={(event) => setShowInactive(event.target.checked)}
+              onChange={(event) => {
+                const checked = event.target.checked;
+                setShowInactive(checked);
+                void supplierList.setShowInactive(checked);
+              }}
             />
             Mostrar inactivos
           </label>
@@ -272,7 +319,7 @@ export default function SuppliersPage() {
             <span role="alert">{error}</span>
             <button
               type="button"
-              onClick={() => void loadSuppliers()}
+              onClick={() => void supplierList.load()}
               className="font-semibold underline"
             >
               Reintentar
@@ -321,6 +368,19 @@ export default function SuppliersPage() {
                     {canManage && (
                       <td className="px-3 py-4">
                         <div className="flex justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDetail(null);
+                              setDetailError("");
+                              setDetailLoading(true);
+                              setDetailId(supplier.supplierId);
+                            }}
+                            disabled={detailId === supplier.supplierId}
+                            className="rounded-lg border border-white/10 px-3 py-2 text-white/70 hover:bg-white/5 disabled:opacity-50"
+                          >
+                            Detalle
+                          </button>
                           <button
                             type="button"
                             onClick={() => startEdit(supplier)}

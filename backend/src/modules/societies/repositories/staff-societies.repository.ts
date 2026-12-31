@@ -1,6 +1,7 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, NotFoundException } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { Repository } from "typeorm";
+import { EntityManager, QueryRunner, Repository } from "typeorm";
+import { Staff } from "../../staff/entities/staff.entity";
 import {
   StaffSociety,
   StaffSocietyStatus,
@@ -50,15 +51,38 @@ export class StaffSocietiesRepository implements IStaffSocietiesRepository {
     staffId: string,
     societyId: string,
     status: StaffSocietyStatus,
+    qr?: QueryRunner,
   ): Promise<void> {
-    const existing = await this.repo.findOne({ where: { staffId, societyId } });
+    if (qr) {
+      await this.upsertInTransaction(qr.manager, staffId, societyId, status);
+      return;
+    }
+    await this.repo.manager.transaction((manager) =>
+      this.upsertInTransaction(manager, staffId, societyId, status),
+    );
+  }
+
+  private async upsertInTransaction(
+    manager: EntityManager,
+    staffId: string,
+    societyId: string,
+    status: StaffSocietyStatus,
+  ): Promise<void> {
+    const staff = await manager.getRepository(Staff).findOne({
+      where: { staffId },
+      lock: { mode: "pessimistic_write" },
+    });
+    if (!staff) throw new NotFoundException("Empleado no encontrado");
+
+    const repo = manager.getRepository(StaffSociety);
+    const existing = await repo.findOne({ where: { staffId, societyId } });
     if (existing) {
-      await this.repo.update(
+      await repo.update(
         { staffSocietyId: existing.staffSocietyId },
         { status },
       );
     } else {
-      await this.repo.save(this.repo.create({ staffId, societyId, status }));
+      await repo.save(repo.create({ staffId, societyId, status }));
     }
   }
 }
