@@ -92,9 +92,14 @@ La sociedad seleccionada será utilizada como contexto operativo para todas las 
 
 ### Usuario SUPER_ADMIN
 
-El sistema debe mostrar el selector de sociedades.
+Si su sociedad principal está entre sus vinculaciones activas, el frontend la
+selecciona mediante `/auth/select-society` y abre su panel. En caso contrario,
+si tiene otras vinculaciones se muestra el selector; si no tiene ninguna, se
+informa el error. El usuario puede cambiar de sociedad desde el selector habitual
+sin cerrar sesión.
 
-SUPER_ADMIN posee acceso global a todas las sociedades del sistema.
+El alta de un nuevo SUPER_ADMIN crea sus vinculaciones con las sociedades
+existentes; la disponibilidad al iniciar sesión se obtiene de esas vinculaciones.
 
 ---
 

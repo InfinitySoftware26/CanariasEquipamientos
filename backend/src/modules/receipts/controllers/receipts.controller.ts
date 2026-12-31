@@ -1,6 +1,6 @@
 import {
   Controller, Get, Post, Body, Param, Res,
-  UseGuards, ParseUUIDPipe,
+  UseGuards, ParseUUIDPipe, ForbiddenException,
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
@@ -30,15 +30,22 @@ export class ReceiptsController {
 
   @Get(':id')
   @ApiOperation({ summary: 'Detalle de recibo' })
-  findOne(@Param('id', ParseUUIDPipe) id: string) {
-    return this.receiptsService.findById(id);
+  async findOne(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: JwtPayload) {
+    const receipt = await this.receiptsService.findById(id, user.societyId);
+    if (
+      receipt.supplierPaymentId &&
+      ![StaffRole.ADMIN, StaffRole.MANAGER, StaffRole.SUPER_ADMIN].includes(user.role)
+    ) {
+      throw new ForbiddenException('No tenés permiso para consultar recibos de proveedores');
+    }
+    return receipt;
   }
 
   @Get(':id/pdf')
   @ApiOperation({ summary: 'Descargar recibo en PDF' })
-  async downloadPdf(@Param('id', ParseUUIDPipe) id: string, @Res() res: Response) {
-    const receipt = await this.receiptsService.findById(id);
-    const pdf = await this.receiptsService.generatePdf(id);
+  async downloadPdf(@Param('id', ParseUUIDPipe) id: string, @Res() res: Response, @CurrentUser() user: JwtPayload) {
+    const receipt = await this.findOne(id, user);
+    const pdf = await this.receiptsService.generatePdf(id, user.societyId);
     res.set({
       'Content-Type': 'application/pdf',
       'Content-Disposition': `attachment; filename="recibo-${receipt.receiptNumber}.pdf"`,

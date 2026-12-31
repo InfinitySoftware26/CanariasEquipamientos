@@ -6,8 +6,9 @@ import { DangerButton } from "@/components/button/DangerButton";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { InfoDialog } from "@/components/ui/info-dialog";
 import { getFinancingPlans, getPromotions } from "@/services/financing/financing.service";
-import { deactivateProduct, getProduct } from "@/services/product.service";
+import { deactivateProduct, getProduct, getSuppliers } from "@/services/product.service";
 import { Product } from "@/types/products/product.types";
+import { Supplier } from "@/types/suppliers/supplier.types";
 
 type Association = { id: string; name: string };
 
@@ -18,6 +19,8 @@ export default function ProductDetailPage() {
   const params = useParams();
   const id = typeof params.id === "string" ? params.id : "";
   const [product, setProduct] = useState<Product | null>(null);
+  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
+  const [supplierError, setSupplierError] = useState<string | null>(null);
   const [plans, setPlans] = useState<Association[]>([]);
   const [promotions, setPromotions] = useState<Association[]>([]);
   const [loading, setLoading] = useState(true);
@@ -32,8 +35,8 @@ export default function ProductDetailPage() {
     let active = true;
     if (!id) return;
 
-    Promise.allSettled([getProduct(id), getFinancingPlans(), getPromotions()])
-      .then(([productResult, plansResult, promotionsResult]) => {
+    Promise.allSettled([getProduct(id), getFinancingPlans(), getPromotions(), getSuppliers()])
+      .then(([productResult, plansResult, promotionsResult, suppliersResult]) => {
         if (!active) return;
         if (productResult.status === "fulfilled") {
           setProduct(productResult.value);
@@ -55,6 +58,11 @@ export default function ProductDetailPage() {
               : promotion.isGlobal),
           )
             .map((promotion) => ({ id: promotion.promotionId, name: promotion.name })));
+        }
+        if (suppliersResult.status === "fulfilled") {
+          setSuppliers(suppliersResult.value);
+        } else {
+          setSupplierError("No se pudo cargar el proveedor asociado.");
         }
         if (plansResult.status === "rejected" || promotionsResult.status === "rejected") {
           setRelationsError("No se pudieron cargar todas las asociaciones de planes y promociones.");
@@ -90,6 +98,7 @@ export default function ProductDetailPage() {
   const formatPrice = (value: number | string) => Number(value).toLocaleString("es-AR", {
     style: "currency", currency: "ARS",
   });
+  const supplier = suppliers.find((item) => item.supplierId === product.supplierId);
 
   return (
     <section className="space-y-8">
@@ -113,6 +122,16 @@ export default function ProductDetailPage() {
         <h2 className="text-xl font-semibold text-white">Datos del producto</h2>
         <dl className="mt-5 grid gap-5 sm:grid-cols-2">
           <div><dt className="text-sm text-white/50">Categoría</dt><dd className="mt-1 text-white">{product.category || "Sin categoría"}</dd></div>
+          <div>
+            <dt className="text-sm text-white/50">Proveedor</dt>
+            <dd className="mt-1 text-white">
+              {!product.supplierId ? "Sin proveedor" : supplierError ? (
+                <span role="alert" className="text-red-300">{supplierError}</span>
+              ) : supplier ? `${supplier.name}${supplier.active ? "" : " (inactivo)"}` : (
+                <span role="alert" className="text-red-300">Proveedor no disponible</span>
+              )}
+            </dd>
+          </div>
           <div><dt className="text-sm text-white/50">Precio de venta</dt><dd className="mt-1 text-white">{formatPrice(product.price)}</dd></div>
           <div><dt className="text-sm text-white/50">Costo de compra</dt><dd className="mt-1 text-white">{product.costPrice != null ? formatPrice(product.costPrice) : "No informado"}</dd></div>
           <div><dt className="text-sm text-white/50">Descripción</dt><dd className="mt-1 whitespace-pre-wrap text-white">{product.description || "Sin descripción"}</dd></div>

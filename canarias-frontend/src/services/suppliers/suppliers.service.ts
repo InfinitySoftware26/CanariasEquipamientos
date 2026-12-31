@@ -45,6 +45,16 @@ export async function getSuppliers(activeOnly = false): Promise<Supplier[]> {
   return Array.isArray(result) ? result : (result.data ?? []);
 }
 
+export async function getSupplier(supplierId: string): Promise<Supplier> {
+  const response = await apiFetch(`/suppliers/${supplierId}`, {
+    headers: authHeaders(),
+  });
+  if (!response.ok) {
+    throw new Error(await getError(response, "No se pudo cargar el proveedor."));
+  }
+  return parseResponse<Supplier>(response);
+}
+
 export async function createSupplier(payload: SupplierPayload): Promise<Supplier> {
   const response = await apiFetch("/suppliers", {
     method: "POST",

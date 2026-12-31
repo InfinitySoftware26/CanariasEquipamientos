@@ -39,7 +39,11 @@ export function useCreateStaff() {
 
     setForm(updatedForm);
     setError(null);
-    setErrors(validateStaff(updatedForm));
+    setErrors(validateStaff(
+      updatedForm.role === StaffRole.SUPER_ADMIN
+        ? { ...updatedForm, societyId: selectedSocietyId ?? undefined }
+        : updatedForm,
+    ));
   }
 
   async function handleSubmit() {
@@ -57,12 +61,13 @@ export function useCreateStaff() {
         setErrors(validation);
         return;
       }
+      if (payload.role === StaffRole.SUPER_ADMIN) setErrors(validation);
       await createStaff(payload);
 
       router.push("/staff");
     } catch (err) {
       console.error(err);
-      setError("No se pudo crear el empleado");
+      setError(err instanceof Error ? err.message : "No se pudo crear el empleado");
     } finally {
       setLoading(false);
     }

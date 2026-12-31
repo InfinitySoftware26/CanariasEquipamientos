@@ -13,7 +13,7 @@ import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 /**
  * DTO exclusivo para crear SUPER_ADMIN.
  * No expone el campo role — siempre es SUPER_ADMIN.
- * societyId es opcional: el superadmin puede no tener sociedad asignada.
+ * Si no se envía societyId, se utiliza la sociedad activa del creador.
  */
 export class CreateSuperAdminDto {
   @ApiProperty({ example: "Carlos Dueno" })
@@ -56,7 +56,7 @@ export class CreateSuperAdminDto {
   password!: string;
 
   @ApiPropertyOptional({
-    description: "UUID de sociedad (opcional para superadmin)",
+    description: "Sociedad activa del creador; si se omite se usa el contexto autenticado",
   })
   @IsOptional()
   @IsUUID()

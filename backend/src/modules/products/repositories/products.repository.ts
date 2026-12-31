@@ -1,7 +1,8 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, EntityManager, Repository } from 'typeorm';
 import { Product } from '../entities/product.entity';
+import { Supplier } from '../../suppliers/entities/supplier.entity';
 import { ProductPriceHistory } from '../entities/product-price-history.entity';
 import { SaleProduct } from '../../sales/entities/sale-product.entity';
 import { SaleStatus } from '../../../common/enums/sale-status.enum';
@@ -39,7 +40,15 @@ export class ProductsRepository implements IProductsRepository {
   }
 
   async create(data: Partial<Product>): Promise<Product> {
-    return this.repo.save(this.repo.create(data));
+    if (!data.supplierId) return this.repo.save(this.repo.create(data));
+    if (!data.societyId) throw new BadRequestException('Seleccioná una sociedad');
+    const societyId = data.societyId;
+    const supplierId = data.supplierId;
+    return this.dataSource.transaction(async (manager) => {
+      await this.lockSupplier(manager, supplierId, societyId, false);
+      const products = manager.getRepository(Product);
+      return products.save(products.create(data));
+    });
   }
 
   async update(
@@ -56,6 +65,15 @@ export class ProductsRepository implements IProductsRepository {
         lock: { mode: 'pessimistic_write' },
       });
       if (!product) throw new NotFoundException(`Producto ${id} no encontrado`);
+
+      if (data.supplierId) {
+        await this.lockSupplier(
+          manager,
+          data.supplierId,
+          societyId,
+          data.supplierId === product.supplierId,
+        );
+      }
 
       const previousPrice = Number(product.price);
       Object.assign(product, data);
@@ -76,6 +94,23 @@ export class ProductsRepository implements IProductsRepository {
 
       return updatedProduct;
     });
+  }
+
+  private async lockSupplier(
+    manager: EntityManager,
+    supplierId: string,
+    societyId: string,
+    allowInactive: boolean,
+  ): Promise<void> {
+    const supplier = await manager.getRepository(Supplier).findOne({
+      where: { supplierId, societyId, ...(allowInactive ? {} : { active: true }) },
+      lock: { mode: 'pessimistic_read' },
+    });
+    if (!supplier) {
+      throw new BadRequestException(
+        'El proveedor seleccionado no existe, está inactivo o no pertenece a la sociedad activa.',
+      );
+    }
   }
 
   async softDelete(id: string, societyId: string): Promise<void> {

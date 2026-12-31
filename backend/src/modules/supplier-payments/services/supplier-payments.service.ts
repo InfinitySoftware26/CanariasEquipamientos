@@ -4,6 +4,7 @@ import {
   NotFoundException,
   BadRequestException,
   ConflictException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { DataSource } from "typeorm";
 import {
@@ -37,8 +38,9 @@ export class SupplierPaymentsService {
     private readonly financialAccounts: FinancialAccountsService,
   ) {}
 
-  async findById(id: string): Promise<SupplierPayment> {
-    const payment = await this.supplierPaymentsRepo.findById(id);
+  async findById(id: string, societyId: string): Promise<SupplierPayment> {
+    if (!societyId) throw new ForbiddenException('Seleccioná una sociedad');
+    const payment = await this.supplierPaymentsRepo.findById(id, societyId);
     if (!payment) throw new NotFoundException(`Pago a proveedor ${id} no encontrado`);
     return payment;
   }
@@ -252,12 +254,26 @@ export class SupplierPaymentsService {
     });
   }
 
-  findApplications(supplierPaymentId: string): Promise<SupplierInvoicePaymentApplication[]> {
+  async findApplications(supplierPaymentId: string, societyId: string): Promise<SupplierInvoicePaymentApplication[]> {
+    await this.findById(supplierPaymentId, societyId);
     return this.supplierInvoicesService.findApplicationsByPayment(supplierPaymentId);
   }
 
-  async applyPayment(supplierPaymentId: string, dto: ApplySupplierPaymentDto): Promise<void> {
-    const payment = await this.findById(supplierPaymentId);
+  async applyPayment(supplierPaymentId: string, dto: ApplySupplierPaymentDto, societyId: string): Promise<void> {
+    const payment = await this.findById(supplierPaymentId, societyId);
+    const invoices = this.dataSource.getRepository(SupplierInvoice);
+    for (const application of dto.applications) {
+      const invoice = await invoices.findOne({
+        where: {
+          supplierInvoiceId: application.supplierInvoiceId,
+          societyId,
+          supplierId: payment.supplierId,
+        },
+      });
+      if (!invoice) {
+        throw new NotFoundException('La factura no existe, no pertenece al proveedor o corresponde a otra sociedad');
+      }
+    }
     const alreadyApplied = await this.supplierInvoicesService.sumAppliedByPayment(supplierPaymentId);
     const requested = dto.applications.reduce((sum, a) => sum + a.amount, 0);
 
@@ -272,10 +288,10 @@ export class SupplierPaymentsService {
     }
   }
 
-  async getSupplierSummary(supplierId: string): Promise<{ supplierId: string; totalPaid: number; payments: SupplierPayment[] }> {
-    await this.suppliersService.findById(supplierId);
-    const payments = await this.supplierPaymentsRepo.findBySupplier(supplierId);
-    const totalPaid = await this.supplierPaymentsRepo.sumBySupplier(supplierId);
+  async getSupplierSummary(supplierId: string, societyId: string): Promise<{ supplierId: string; totalPaid: number; payments: SupplierPayment[] }> {
+    await this.suppliersService.findByIdInSociety(supplierId, societyId);
+    const payments = await this.supplierPaymentsRepo.findBySupplier(supplierId, societyId);
+    const totalPaid = await this.supplierPaymentsRepo.sumBySupplier(supplierId, societyId);
     return { supplierId, totalPaid, payments };
   }
 }

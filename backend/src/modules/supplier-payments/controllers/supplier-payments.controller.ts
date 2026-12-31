@@ -33,15 +33,15 @@ export class SupplierPaymentsController {
   @Get('supplier/:supplierId')
   @Roles(StaffRole.ADMIN, StaffRole.MANAGER, StaffRole.SUPER_ADMIN)
   @ApiOperation({ summary: 'Resumen de pagos y total abonado a un proveedor' })
-  getSupplierSummary(@Param('supplierId', ParseUUIDPipe) supplierId: string) {
-    return this.supplierPaymentsService.getSupplierSummary(supplierId);
+  getSupplierSummary(@Param('supplierId', ParseUUIDPipe) supplierId: string, @CurrentUser() user: JwtPayload) {
+    return this.supplierPaymentsService.getSupplierSummary(supplierId, user.societyId);
   }
 
   @Get(':id/applications')
   @Roles(StaffRole.ADMIN, StaffRole.MANAGER, StaffRole.SUPER_ADMIN)
   @ApiOperation({ summary: 'Facturas de proveedor cubiertas por un pago' })
-  findApplications(@Param('id', ParseUUIDPipe) id: string) {
-    return this.supplierPaymentsService.findApplications(id);
+  findApplications(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: JwtPayload) {
+    return this.supplierPaymentsService.findApplications(id, user.societyId);
   }
 
   @Post()
@@ -55,7 +55,7 @@ export class SupplierPaymentsController {
   @Roles(StaffRole.ADMIN, StaffRole.MANAGER, StaffRole.SUPER_ADMIN)
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Imputación manual de un pago a una o más facturas de proveedor' })
-  applyPayment(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ApplySupplierPaymentDto) {
-    return this.supplierPaymentsService.applyPayment(id, dto);
+  applyPayment(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ApplySupplierPaymentDto, @CurrentUser() user: JwtPayload) {
+    return this.supplierPaymentsService.applyPayment(id, dto, user.societyId);
   }
 }

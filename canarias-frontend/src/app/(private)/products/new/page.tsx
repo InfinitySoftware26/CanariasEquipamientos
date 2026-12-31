@@ -1,6 +1,6 @@
 "use client";
 
-import { ChangeEvent, ClipboardEvent, FormEvent, useState } from "react";
+import { ChangeEvent, ClipboardEvent, FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { SaveButton } from "@/components/button/SaveButton";
 import { FormField } from "@/components/ui/formField";
@@ -13,8 +13,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { createProduct } from "@/services/product.service";
+import { createProduct, getSuppliers } from "@/services/product.service";
 import { CreateProductPayload, PRODUCT_CATEGORIES } from "@/types/products/product.types";
+import { Supplier } from "@/types/suppliers/supplier.types";
 import { formatMoneyInput, parseMoneyInput } from "@/utils/preload-sale/formatMoneyInput";
 
 function formatPriceInput(value: string) {
@@ -40,9 +41,28 @@ export default function NewProductPage() {
   const [description, setDescription] = useState("");
   const [price, setPrice] = useState("");
   const [costPrice, setCostPrice] = useState("");
+  const [supplierId, setSupplierId] = useState("");
+  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
+  const [supplierLoading, setSupplierLoading] = useState(true);
+  const [supplierError, setSupplierError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [createdId, setCreatedId] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    getSuppliers(true)
+      .then((items) => {
+        if (active) setSuppliers(items.filter((supplier) => supplier.active));
+      })
+      .catch((err: unknown) => {
+        if (active) setSupplierError(err instanceof Error ? err.message : "No se pudieron cargar los proveedores.");
+      })
+      .finally(() => {
+        if (active) setSupplierLoading(false);
+      });
+    return () => { active = false; };
+  }, []);
 
   function handlePriceChange(event: ChangeEvent<HTMLInputElement>, setValue: (value: string) => void) {
     let value = event.target.value;
@@ -101,6 +121,7 @@ export default function NewProductPage() {
       ...(category ? { category } : {}),
       ...(description.trim() ? { description: description.trim() } : {}),
       ...(costPrice !== "" ? { costPrice: numericCost } : {}),
+      ...(supplierId ? { supplierId } : {}),
     };
 
     try {
@@ -155,6 +176,24 @@ export default function NewProductPage() {
         </FormField>
         <FormField label="Descripción (opcional)">
           <textarea aria-label="Descripción" rows={4} value={description} onChange={(event) => setDescription(event.target.value)} className="w-full rounded-xl border border-white/10 bg-white/5 p-3 text-white" />
+        </FormField>
+        <FormField label="Proveedor (opcional)">
+          <Select value={supplierId} onValueChange={setSupplierId} disabled={supplierLoading || !!supplierError}>
+            <SelectTrigger aria-label="Proveedor" className={inputClass}>
+              <SelectValue placeholder={supplierLoading ? "Cargando proveedores..." : "Seleccioná un proveedor"} />
+            </SelectTrigger>
+            <SelectContent>
+              {suppliers.map((supplier) => (
+                <SelectItem key={supplier.supplierId} value={supplier.supplierId}>{supplier.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {supplierId && (
+            <button type="button" onClick={() => setSupplierId("")} className="text-sm text-white/60 hover:text-[#F5A300]">
+              Quitar proveedor
+            </button>
+          )}
+          {supplierError && <p role="alert" className="text-sm text-red-300">{supplierError}</p>}
         </FormField>
         <FormField label="Precio de venta">
           <Input aria-label="Precio de venta" type="text" inputMode="decimal" placeholder="Ej.: 1.500,50" required value={formatPriceInput(price)} onChange={(event) => handlePriceChange(event, setPrice)} onPaste={(event) => handlePricePaste(event, setPrice)} className={inputClass} />

@@ -99,13 +99,18 @@ Las asignaciones permiten compartir personal entre sociedades cuando el negocio 
 
 ## STAFF-SOCIETY-004
 
-Los usuarios con múltiples sociedades deberán seleccionar una sociedad activa al iniciar sesión.
+Los usuarios con múltiples sociedades deberán operar con una sociedad activa.
+Al iniciar sesión, SUPER_ADMIN selecciona automáticamente su sociedad principal
+si está vinculada. Los demás usuarios con varias sociedades eligen en el selector
+habitual; con una sola sociedad se selecciona automáticamente.
 
 ---
 
 ## STAFF-SOCIETY-005
 
-SUPER_ADMIN posee acceso global a todas las sociedades sin necesidad de asignación explícita.
+El alta de SUPER_ADMIN lo vincula a todas las sociedades existentes mediante
+`STAFF_SOCIETIES`. El login y la selección de sociedad utilizan las vinculaciones
+activas, incluso para SUPER_ADMIN.
 
 ---
 

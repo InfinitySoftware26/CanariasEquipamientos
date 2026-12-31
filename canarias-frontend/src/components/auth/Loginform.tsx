@@ -5,13 +5,16 @@ import { useRouter } from "next/navigation";
 import { Eye, EyeOff } from "lucide-react";
 
 import { useAuthStore } from "@/store/auth.store";
-import { loginRequest } from "@/services/auth.service";
+import { loginRequest, selectSocietyRequest } from "@/services/auth.service";
+import { StaffRole } from "@/types/auth.types";
+import { getDashboardRoute } from "@/lib/redirection-role";
 import Image from "next/image";
 
 export function LoginForm() {
   const router = useRouter();
 
   const setAuth = useAuthStore((state) => state.setAuth);
+  const setSelectedSociety = useAuthStore((state) => state.setSelectedSociety);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -32,20 +35,32 @@ export function LoginForm() {
         password,
       });
 
-      setAuth({
-        user: data.user,
-        accessToken: data.accessToken,
-      });
-
       const societies = data.user.societies ?? [];
 
       if (societies.length === 0) {
+        setAuth({ user: data.user, accessToken: data.accessToken });
         setError(
           "No estás asignado a ninguna sociedad. Contactá a un administrador.",
         );
         return;
       }
 
+      const initialSociety = data.user.role === StaffRole.SUPER_ADMIN
+        ? societies.find((society) => society.societyId === data.user.societyId)
+        : undefined;
+      if (initialSociety) {
+        try {
+          const selection = await selectSocietyRequest(initialSociety.societyId, data.accessToken);
+          setAuth({ user: data.user, accessToken: selection.accessToken });
+          setSelectedSociety(initialSociety.societyId, initialSociety.societyName);
+          router.replace(getDashboardRoute(data.user.role));
+        } catch {
+          setError("No se pudo seleccionar la sociedad inicial.");
+        }
+        return;
+      }
+
+      setAuth({ user: data.user, accessToken: data.accessToken });
       router.replace("/select-society");
     } catch {
       setError("Credenciales incorrectas");

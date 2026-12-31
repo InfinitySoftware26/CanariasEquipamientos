@@ -4,6 +4,7 @@ import { CreateStaffPayload } from "../types/staff/createStaff.type";
 import { Staff } from "../types/staff/staff.type";
 import { StaffResponse } from "../types/staff/staffResponse.type";
 import { UpdateStaffPayload } from "@/types/staff/updateStaff.type";
+import { StaffRole } from "@/types/auth.types";
 
 export async function createStaff(data: CreateStaffPayload): Promise<Staff> {
   const token = useAuthStore.getState().accessToken;
@@ -12,18 +13,32 @@ export async function createStaff(data: CreateStaffPayload): Promise<Staff> {
     throw new Error("No hay token de autenticación");
   }
 
-  const res = await apiFetch("/staff", {
+  const { role, ...superAdminData } = data;
+  const isSuperAdmin = role === StaffRole.SUPER_ADMIN;
+  const res = await apiFetch(isSuperAdmin ? "/staff/super-admin" : "/staff", {
     method: "POST",
     headers: {
       Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify(data),
+    body: JSON.stringify(isSuperAdmin ? superAdminData : data),
   });
 
   if (!res.ok) {
     const error = await res.text();
-    throw new Error(error || "Error creando empleado");
+    let message = error || "Error creando empleado";
+    try {
+      const body: unknown = JSON.parse(error);
+      if (body && typeof body === "object" && "message" in body) {
+        if (typeof body.message === "string") message = body.message;
+        else if (Array.isArray(body.message) && body.message.every((item) => typeof item === "string")) {
+          message = body.message.join(", ");
+        }
+      }
+    } catch {
+      // La respuesta puede no estar en formato JSON.
+    }
+    throw new Error(message);
   }
 
   const json = await res.json();

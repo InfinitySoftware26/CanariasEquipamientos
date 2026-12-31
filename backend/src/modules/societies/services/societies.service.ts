@@ -33,6 +33,7 @@ import { StaffSocietyStatus } from "../entities/staff-society.entity";
 import { JwtPayload } from "../../../common/interfaces/jwt-payload.interface";
 
 import { StaffRole } from "../../../common/enums/staff-role.enum";
+import { QueryRunner } from "typeorm";
 
 @Injectable()
 export class SocietiesService {
@@ -124,11 +125,12 @@ export class SocietiesService {
     await this.societiesRepo.softDelete(id);
   }
 
-  linkStaffToSociety(staffId: string, societyId: string): Promise<void> {
+  linkStaffToSociety(staffId: string, societyId: string, qr?: QueryRunner): Promise<void> {
     return this.staffSocietiesRepo.upsert(
       staffId,
       societyId,
       StaffSocietyStatus.ACTIVE,
+      qr,
     );
   }
 
@@ -158,6 +160,11 @@ export class SocietiesService {
     await this.findById(societyId);
 
     return this.staffSocietiesRepo.findBySocietyWithStaff(societyId);
+  }
+
+  async isStaffLinkedToSociety(staffId: string, societyId: string): Promise<boolean> {
+    const societies = await this.staffSocietiesRepo.findByStaff(staffId);
+    return societies.some((society) => society.societyId === societyId);
   }
 
   async getSocietiesForStaff(staffId: string): Promise<

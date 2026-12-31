@@ -279,10 +279,13 @@ export class ReportsController {
     @Param("id", ParseUUIDPipe)
     id: string,
 
+    @CurrentUser()
+    user: JwtPayload,
+
     @Res()
     res: Response,
   ) {
-    const pdf = await this.reportsService.receiptPdf(id);
+    const pdf = await this.reportsService.receiptPdf(id, user.societyId);
 
     res.set({
       "Content-Type": "application/pdf",

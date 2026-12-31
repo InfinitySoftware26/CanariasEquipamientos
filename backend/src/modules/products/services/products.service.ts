@@ -49,9 +49,13 @@ export class ProductsService {
     changedBy: string,
   ): Promise<Product> {
     this.assertSociety(societyId);
-    await this.findById(id, societyId);
+    const product = await this.findById(id, societyId);
     if (dto.supplierId !== undefined) {
-      await this.validateSupplier(dto.supplierId, societyId);
+      await this.validateSupplier(
+        dto.supplierId,
+        societyId,
+        dto.supplierId === product.supplierId,
+      );
     }
     return this.productsRepo.update(id, societyId, dto, changedBy);
   }
@@ -147,13 +151,14 @@ export class ProductsService {
   private async validateSupplier(
     supplierId: string | null | undefined,
     societyId: string,
+    allowInactive = false,
   ): Promise<void> {
     if (!supplierId) return;
 
-    const suppliers = await this.suppliersService.findBySociety(societyId);
+    const suppliers = await this.suppliersService.findBySociety(societyId, !allowInactive);
     if (!suppliers.some((supplier) => supplier.supplierId === supplierId)) {
       throw new BadRequestException(
-        'El proveedor seleccionado no pertenece a la sociedad activa.',
+        'El proveedor seleccionado no existe, está inactivo o no pertenece a la sociedad activa.',
       );
     }
   }

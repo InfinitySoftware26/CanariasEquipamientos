@@ -732,9 +732,16 @@ export default function ProductsPage() {
                   setForm({ ...form, supplierId: event.target.value })
                 }
                 className={inputClass}
+                disabled={!!supplierError}
               >
                 <option value="">Sin proveedor</option>
-                {suppliers.map((supplier) => (
+                {editing?.supplierId &&
+                  !suppliers.some((supplier) => supplier.supplierId === editing.supplierId && supplier.active) && (
+                    <option value={editing.supplierId} disabled>
+                      {suppliers.find((supplier) => supplier.supplierId === editing.supplierId)?.name ?? "Proveedor no disponible"} (inactivo o no disponible)
+                    </option>
+                  )}
+                {suppliers.filter((supplier) => supplier.active).map((supplier) => (
                   <option key={supplier.supplierId} value={supplier.supplierId}>
                     {supplier.name}
                   </option>

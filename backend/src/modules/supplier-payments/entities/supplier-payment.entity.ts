@@ -30,7 +30,7 @@ export class SupplierPayment {
   @Column({ name: 'payment_date', type: 'timestamptz' })
   paymentDate!: Date;
 
-  @Column({ nullable: true })
+  @Column({ type: 'text', nullable: true })
   notes!: string | null;
 
   @CreateDateColumn({ name: 'created_at' })

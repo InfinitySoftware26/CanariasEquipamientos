@@ -3,6 +3,7 @@ import { StaffRole } from "@/types/auth.types";
 
 const ROLE_CREATION_RULES: Record<StaffRole, StaffRole[]> = {
   [StaffRole.SUPER_ADMIN]: [
+    StaffRole.SUPER_ADMIN,
     StaffRole.MANAGER,
     StaffRole.ADMIN,
     StaffRole.SELLER,
