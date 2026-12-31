@@ -29,4 +29,4 @@ RUN pnpm run build
 EXPOSE 3001
 
 # Producción: correr el build compilado
-CMD ["node", "dist/main.js"]
+CMD ["node", "dist/src/main.js"]
